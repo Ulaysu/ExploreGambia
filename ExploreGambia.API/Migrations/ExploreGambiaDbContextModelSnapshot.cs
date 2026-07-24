@@ -165,6 +165,110 @@ namespace ExploreGambia.API.Migrations
                     b.ToTable("Payments");
                 });
 
+            modelBuilder.Entity("ExploreGambia.API.Models.Domain.ProviderVerification", b =>
+                {
+                    b.Property<Guid>("ProviderVerificationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("DocumentExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("DocumentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("EvidenceDeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EvidenceDeletionAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("EvidenceDeletionStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("IssuingCountry")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<DateTime?>("LastEvidenceDeletionAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastEvidenceDeletionError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("MaskedDocumentNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ReviewReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReviewedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TemporaryDocumentBackKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("TemporaryDocumentFrontKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TourGuideId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("ProviderVerificationId");
+
+                    b.HasIndex("TourGuideId")
+                        .IsUnique();
+
+                    b.HasIndex("EvidenceDeletionStatus", "LastEvidenceDeletionAttemptAt");
+
+                    b.HasIndex("Status", "DocumentExpiryDate");
+
+                    b.HasIndex("Status", "SubmittedAt");
+
+                    b.ToTable("ProviderVerifications", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProviderVerifications_EvidenceDeletionAttempts", "\"EvidenceDeletionAttempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_ProviderVerifications_EvidenceDeletionStatus", "\"EvidenceDeletionStatus\" BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("CK_ProviderVerifications_Status", "\"Status\" BETWEEN 0 AND 4");
+                        });
+                });
+
             modelBuilder.Entity("ExploreGambia.API.Models.Domain.Review", b =>
                 {
                     b.Property<Guid>("ReviewId")
@@ -323,6 +427,17 @@ namespace ExploreGambia.API.Migrations
                     b.Navigation("Booking");
                 });
 
+            modelBuilder.Entity("ExploreGambia.API.Models.Domain.ProviderVerification", b =>
+                {
+                    b.HasOne("ExploreGambia.API.Models.Domain.TourGuide", "TourGuide")
+                        .WithOne("Verification")
+                        .HasForeignKey("ExploreGambia.API.Models.Domain.ProviderVerification", "TourGuideId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TourGuide");
+                });
+
             modelBuilder.Entity("ExploreGambia.API.Models.Domain.Review", b =>
                 {
                     b.HasOne("ExploreGambia.API.Models.Domain.Booking", "Booking")
@@ -389,6 +504,8 @@ namespace ExploreGambia.API.Migrations
             modelBuilder.Entity("ExploreGambia.API.Models.Domain.TourGuide", b =>
                 {
                     b.Navigation("Tours");
+
+                    b.Navigation("Verification");
                 });
 #pragma warning restore 612, 618
         }
