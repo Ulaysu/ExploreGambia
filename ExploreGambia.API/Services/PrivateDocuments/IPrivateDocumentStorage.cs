@@ -29,8 +29,19 @@ public interface IPrivateDocumentStorage
     /// <remarks>
     /// The original filename is validation input only and must not determine
     /// the storage key or location. The implementation must not dispose
-    /// <paramref name="content"/>.
+    /// <paramref name="content"/> on success, failure, or cancellation. The
+    /// caller remains responsible for disposing it.
     /// </remarks>
+    /// <param name="content">
+    /// A readable caller-owned stream. Implementations may consume the stream
+    /// but must preserve all bytes inspected during validation for upload.
+    /// </param>
+    /// <param name="originalFileName">
+    /// The client-supplied filename used only for validation.
+    /// </param>
+    /// <param name="contentType">
+    /// The client-declared media type used as validation input.
+    /// </param>
     Task<StoredDocumentResult> UploadAsync(
         Stream content,
         string originalFileName,
