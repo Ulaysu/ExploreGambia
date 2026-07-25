@@ -6,7 +6,9 @@ namespace ExploreGambia.API.Models.PrivateDocuments;
 /// </summary>
 public sealed class StoredDocumentReadResult : IAsyncDisposable
 {
+    private readonly object disposalLock = new();
     private readonly Func<ValueTask>? disposeResourceAsync;
+    private Task? disposalTask;
 
     public StoredDocumentReadResult(
         Stream content,
@@ -24,6 +26,14 @@ public sealed class StoredDocumentReadResult : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        ArgumentOutOfRangeException.ThrowIfNegative(sizeBytes ?? 0);
+
+        if (!content.CanRead)
+        {
+            throw new ArgumentException(
+                "The document content stream must be readable.",
+                nameof(content));
+        }
 
         Content = content;
         ContentType = contentType;
@@ -37,7 +47,16 @@ public sealed class StoredDocumentReadResult : IAsyncDisposable
 
     public long? SizeBytes { get; }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
+    {
+        lock (disposalLock)
+        {
+            disposalTask ??= DisposeCoreAsync();
+            return new ValueTask(disposalTask);
+        }
+    }
+
+    private async Task DisposeCoreAsync()
     {
         try
         {
