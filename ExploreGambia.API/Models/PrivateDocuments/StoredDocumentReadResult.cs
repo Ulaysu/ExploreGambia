@@ -4,6 +4,11 @@ namespace ExploreGambia.API.Models.PrivateDocuments;
 /// Owns a readable private-document stream and all resources required to
 /// support that stream.
 /// </summary>
+/// <remarks>
+/// Callers must dispose this result asynchronously rather than disposing only
+/// <see cref="Content"/>, so provider transport resources are also released.
+/// Disposal is safe to invoke more than once and concurrently.
+/// </remarks>
 public sealed class StoredDocumentReadResult : IAsyncDisposable
 {
     private readonly object disposalLock = new();

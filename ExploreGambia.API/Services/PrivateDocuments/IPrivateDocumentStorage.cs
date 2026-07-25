@@ -61,6 +61,12 @@ public interface IPrivateDocumentStorage
     /// Callers must pass it through unchanged and must not parse it, generate
     /// it, treat it as a path, or derive a provider URL from it.
     /// </param>
+    /// <returns>
+    /// A result that exclusively owns its content stream and associated
+    /// provider resources. Ownership transfers to the caller only after this
+    /// operation completes successfully. Implementations must clean up any
+    /// resources acquired by a failed or cancelled read.
+    /// </returns>
     Task<StoredDocumentReadResult> OpenReadAsync(
         string storageKey,
         CancellationToken cancellationToken = default);
