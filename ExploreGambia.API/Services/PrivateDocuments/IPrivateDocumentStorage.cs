@@ -45,6 +45,11 @@ public interface IPrivateDocumentStorage
     /// resources. The caller must dispose the result asynchronously. This
     /// operation must never return a provider URL.
     /// </remarks>
+    /// <param name="storageKey">
+    /// An opaque identifier previously returned by <see cref="UploadAsync"/>.
+    /// Callers must pass it through unchanged and must not parse it, generate
+    /// it, treat it as a path, or derive a provider URL from it.
+    /// </param>
     Task<StoredDocumentReadResult> OpenReadAsync(
         string storageKey,
         CancellationToken cancellationToken = default);
@@ -56,6 +61,11 @@ public interface IPrivateDocumentStorage
     /// Deletion must be idempotent. Deleting an already missing document must
     /// be safe for callers to treat as success.
     /// </remarks>
+    /// <param name="storageKey">
+    /// An opaque identifier previously returned by <see cref="UploadAsync"/>.
+    /// Callers must pass it through unchanged and must not parse it, generate
+    /// it, treat it as a path, or derive a provider URL from it.
+    /// </param>
     Task DeleteAsync(
         string storageKey,
         CancellationToken cancellationToken = default);
