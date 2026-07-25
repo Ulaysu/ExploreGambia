@@ -29,9 +29,10 @@ public sealed class PrivateDocumentStorageOptionsValidator
             nameof(options.AllowedExtensions),
             failures);
 
-        if (string.IsNullOrWhiteSpace(options.StoragePrefix))
+        if (!IsValidStoragePrefix(options.StoragePrefix))
         {
-            failures.Add($"{nameof(options.StoragePrefix)} is required.");
+            failures.Add(
+                $"{nameof(options.StoragePrefix)} must be a safe relative prefix.");
         }
 
         if (options.Provider is PrivateDocumentStorageProvider.Unspecified ||
@@ -61,5 +62,27 @@ public sealed class PrivateDocumentStorageOptionsValidator
         {
             failures.Add($"{propertyName} must not contain blank values.");
         }
+    }
+
+    private static bool IsValidStoragePrefix(string? prefix)
+    {
+        const int maximumPrefixLength = 128;
+
+        if (string.IsNullOrWhiteSpace(prefix) ||
+            prefix.Length > maximumPrefixLength ||
+            Path.IsPathRooted(prefix) ||
+            prefix.Contains('\\') ||
+            prefix.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        var segments = prefix.Split('/');
+        return segments.All(segment =>
+            segment.Length > 0 &&
+            segment is not "." and not ".." &&
+            segment.All(character =>
+                char.IsAsciiLetterOrDigit(character) ||
+                character is '-' or '_'));
     }
 }
