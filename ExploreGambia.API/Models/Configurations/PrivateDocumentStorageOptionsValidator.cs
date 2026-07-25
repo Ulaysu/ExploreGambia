@@ -13,6 +13,14 @@ public sealed class PrivateDocumentStorageOptionsValidator
             "image/png"
         };
 
+    private static readonly HashSet<string> SupportedExtensions =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg",
+            ".jpeg",
+            ".png"
+        };
+
     public ValidateOptionsResult Validate(
         string? name,
         PrivateDocumentStorageOptions options)
@@ -36,6 +44,7 @@ public sealed class PrivateDocumentStorageOptionsValidator
             options.AllowedExtensions,
             nameof(options.AllowedExtensions),
             failures);
+        ValidateSupportedExtensions(options.AllowedExtensions, failures);
 
         if (!IsValidStoragePrefix(options.StoragePrefix))
         {
@@ -84,6 +93,21 @@ public sealed class PrivateDocumentStorageOptionsValidator
             failures.Add(
                 $"{nameof(PrivateDocumentStorageOptions.AllowedContentTypes)} " +
                 "contains an unsupported content type.");
+        }
+    }
+
+    private static void ValidateSupportedExtensions(
+        string[]? extensions,
+        ICollection<string> failures)
+    {
+        if (extensions is null ||
+            extensions.Any(extension =>
+                !string.IsNullOrWhiteSpace(extension) &&
+                !SupportedExtensions.Contains(extension.Trim())))
+        {
+            failures.Add(
+                $"{nameof(PrivateDocumentStorageOptions.AllowedExtensions)} " +
+                "contains an unsupported extension.");
         }
     }
 

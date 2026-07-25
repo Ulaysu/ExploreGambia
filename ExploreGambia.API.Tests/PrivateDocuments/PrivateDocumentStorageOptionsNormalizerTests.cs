@@ -38,4 +38,34 @@ public sealed class PrivateDocumentStorageOptionsNormalizerTests
 
         Assert.Empty(options.AllowedContentTypes);
     }
+
+    [Fact]
+    public void PostConfigure_NormalizesExtensionsAndLeadingDots()
+    {
+        var options = new PrivateDocumentStorageOptions
+        {
+            AllowedExtensions = [" JPG ", ".PNG", "jpeg", ".jpg"]
+        };
+
+        new PrivateDocumentStorageOptionsNormalizer()
+            .PostConfigure(name: null, options);
+
+        Assert.Equal(
+            [".jpg", ".png", ".jpeg"],
+            options.AllowedExtensions);
+    }
+
+    [Fact]
+    public void PostConfigure_WithNullExtensions_UsesEmptyAllowlist()
+    {
+        var options = new PrivateDocumentStorageOptions
+        {
+            AllowedExtensions = null!
+        };
+
+        new PrivateDocumentStorageOptionsNormalizer()
+            .PostConfigure(name: null, options);
+
+        Assert.Empty(options.AllowedExtensions);
+    }
 }
