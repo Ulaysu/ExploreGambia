@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Npgsql;
 using Serilog;
@@ -93,6 +94,17 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.Configure<RateLimitingOptions>(
     builder.Configuration.GetSection(RateLimitingOptions.SectionName));
+
+builder.Services.AddSingleton<
+    IPostConfigureOptions<PrivateDocumentStorageOptions>,
+    PrivateDocumentStorageOptionsNormalizer>();
+builder.Services.AddSingleton<
+    IValidateOptions<PrivateDocumentStorageOptions>,
+    PrivateDocumentStorageOptionsValidator>();
+builder.Services
+    .AddOptions<PrivateDocumentStorageOptions>()
+    .BindConfiguration(PrivateDocumentStorageOptions.SectionName)
+    .ValidateOnStart();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
