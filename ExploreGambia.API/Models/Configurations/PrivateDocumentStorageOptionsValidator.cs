@@ -6,6 +6,13 @@ namespace ExploreGambia.API.Models.Configurations;
 public sealed class PrivateDocumentStorageOptionsValidator
     : IValidateOptions<PrivateDocumentStorageOptions>
 {
+    private static readonly HashSet<string> SupportedContentTypes =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "image/jpeg",
+            "image/png"
+        };
+
     public ValidateOptionsResult Validate(
         string? name,
         PrivateDocumentStorageOptions options)
@@ -24,6 +31,7 @@ public sealed class PrivateDocumentStorageOptionsValidator
             options.AllowedContentTypes,
             nameof(options.AllowedContentTypes),
             failures);
+        ValidateSupportedContentTypes(options.AllowedContentTypes, failures);
         ValidateAllowlist(
             options.AllowedExtensions,
             nameof(options.AllowedExtensions),
@@ -61,6 +69,21 @@ public sealed class PrivateDocumentStorageOptionsValidator
         if (values.Any(string.IsNullOrWhiteSpace))
         {
             failures.Add($"{propertyName} must not contain blank values.");
+        }
+    }
+
+    private static void ValidateSupportedContentTypes(
+        string[]? contentTypes,
+        ICollection<string> failures)
+    {
+        if (contentTypes is null ||
+            contentTypes.Any(contentType =>
+                !string.IsNullOrWhiteSpace(contentType) &&
+                !SupportedContentTypes.Contains(contentType.Trim())))
+        {
+            failures.Add(
+                $"{nameof(PrivateDocumentStorageOptions.AllowedContentTypes)} " +
+                "contains an unsupported content type.");
         }
     }
 
