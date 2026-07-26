@@ -70,7 +70,6 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
 
             if (content.CanSeek)
             {
-                content.Position = originalPosition;
                 return new ValidatedPrivateDocument(
                     content,
                     normalizedContentType,
@@ -88,23 +87,24 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
         catch (OperationCanceledException)
         {
             await DisposeReplayBufferAsync(replayBuffer);
-            RestorePosition(content, originalPosition);
             throw;
         }
         catch (DocumentValidationException)
         {
             await DisposeReplayBufferAsync(replayBuffer);
-            RestorePosition(content, originalPosition);
             throw;
         }
         catch (Exception exception)
             when (exception is IOException or NotSupportedException)
         {
             await DisposeReplayBufferAsync(replayBuffer);
-            RestorePosition(content, originalPosition);
             throw new DocumentValidationException(
                 "The document content stream could not be read.",
                 exception);
+        }
+        finally
+        {
+            RestorePosition(content, originalPosition);
         }
     }
 
