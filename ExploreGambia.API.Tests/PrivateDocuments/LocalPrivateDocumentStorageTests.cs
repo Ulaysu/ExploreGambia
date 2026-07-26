@@ -82,6 +82,25 @@ public sealed class LocalPrivateDocumentStorageTests : IDisposable
         Assert.Empty(remainingFiles);
     }
 
+    [Theory]
+    [InlineData("../outside")]
+    [InlineData("provider-verification/../../outside")]
+    [InlineData("/absolute/document")]
+    [InlineData(@"C:\outside\document")]
+    [InlineData(@"provider-verification\2026\document")]
+    [InlineData("provider-verification//document")]
+    [InlineData("provider-verification/./document")]
+    public async Task StorageOperations_WithUnsafeKey_RejectPath(
+        string storageKey)
+    {
+        var storage = CreateStorage();
+
+        await Assert.ThrowsAsync<DocumentValidationException>(
+            () => storage.OpenReadAsync(storageKey));
+        await Assert.ThrowsAsync<DocumentValidationException>(
+            () => storage.DeleteAsync(storageKey));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(rootPath))
