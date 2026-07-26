@@ -154,6 +154,63 @@ public sealed class PrivateDocumentValidatorTests
         Assert.NotSame(content, result.Content);
     }
 
+    [Fact]
+    public async Task ValidateAsync_WithExactlyMaximumSize_Succeeds()
+    {
+        var bytes = JpegBytes.Concat(new byte[6]).ToArray();
+        await using var content = new MemoryStream(bytes);
+        var validator = CreateValidator(bytes.Length);
+
+        await using var result = await validator.ValidateAsync(
+            content,
+            "passport.jpg",
+            "image/jpeg");
+
+        Assert.Equal(bytes.Length, result.SizeBytes);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithOneByteOverMaximum_Throws()
+    {
+        await using var content = new MemoryStream(JpegBytes);
+        var validator = CreateValidator(JpegBytes.Length - 1);
+
+        await Assert.ThrowsAsync<DocumentValidationException>(
+            async () => await validator.ValidateAsync(
+                content,
+                "passport.jpg",
+                "image/jpeg"));
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithEmptyStream_Throws()
+    {
+        await using var content = new MemoryStream();
+        var validator = CreateValidator();
+
+        await Assert.ThrowsAsync<DocumentValidationException>(
+            async () => await validator.ValidateAsync(
+                content,
+                "passport.jpg",
+                "image/jpeg"));
+    }
+
+    [Fact]
+    public async Task ValidateAsync_IgnoresMisleadingReportedLength()
+    {
+        await using var content = new MisleadingLengthStream(
+            JpegBytes,
+            reportedLength: long.MaxValue);
+        var validator = CreateValidator(JpegBytes.Length);
+
+        await using var result = await validator.ValidateAsync(
+            content,
+            "passport.jpg",
+            "image/jpeg");
+
+        Assert.Equal(JpegBytes.Length, result.SizeBytes);
+    }
+
     private static PrivateDocumentValidator CreateValidator(
         long maximumSizeBytes = 5 * 1024 * 1024)
     {
@@ -211,5 +268,12 @@ public sealed class PrivateDocumentValidatorTests
 
             base.Dispose(disposing);
         }
+    }
+
+    private sealed class MisleadingLengthStream(
+        byte[] bytes,
+        long reportedLength) : MemoryStream(bytes)
+    {
+        public override long Length => reportedLength;
     }
 }
