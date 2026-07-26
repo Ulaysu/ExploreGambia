@@ -30,6 +30,9 @@ using Stripe;
 using ExploreGambia.API.Models.Configurations;
 using ExploreGambia.API.OpenApi;
 using ExploreGambia.API.Services.Reviews;
+using ExploreGambia.API.Services.PrivateDocuments;
+using ExploreGambia.API.Services.PrivateDocuments.Cloudinary;
+using ExploreGambia.API.Services.PrivateDocuments.Validation;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -114,6 +117,27 @@ builder.Services.AddSingleton<
 builder.Services
     .AddOptions<CloudinaryPrivateDocumentStorageOptions>()
     .ValidateOnStart();
+builder.Services.AddHttpClient<ICloudinaryPrivateDocumentClient, CloudinaryPrivateDocumentClient>();
+builder.Services.AddSingleton<IPrivateDocumentFileNameValidator, PrivateDocumentFileNameValidator>();
+builder.Services.AddSingleton<IPrivateDocumentValidator, PrivateDocumentValidator>();
+builder.Services.AddSingleton<IPrivateDocumentStorageKeyGenerator, PrivateDocumentStorageKeyGenerator>();
+builder.Services.AddScoped<CloudinaryPrivateDocumentStorage>();
+builder.Services.AddScoped<LocalPrivateDocumentStorage>();
+builder.Services.AddScoped<IPrivateDocumentStorage>(serviceProvider =>
+{
+    var provider = serviceProvider
+        .GetRequiredService<IOptions<PrivateDocumentStorageOptions>>()
+        .Value.Provider;
+    return provider switch
+    {
+        ExploreGambia.API.Models.PrivateDocuments.PrivateDocumentStorageProvider.Cloudinary =>
+            serviceProvider.GetRequiredService<CloudinaryPrivateDocumentStorage>(),
+        ExploreGambia.API.Models.PrivateDocuments.PrivateDocumentStorageProvider.Local =>
+            serviceProvider.GetRequiredService<LocalPrivateDocumentStorage>(),
+        _ => throw new InvalidOperationException(
+            "The selected private document storage provider is unsupported.")
+    };
+});
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
