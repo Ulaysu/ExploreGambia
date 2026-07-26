@@ -19,5 +19,14 @@ public sealed class PrivateDocumentFileNameValidator
             throw new DocumentValidationException(
                 "The original filename must not contain directory separators.");
         }
+
+        if (originalFileName.Contains("..", StringComparison.Ordinal) ||
+            originalFileName.Contains(
+                "%2e",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DocumentValidationException(
+                "The original filename must not contain path traversal sequences.");
+        }
     }
 }
