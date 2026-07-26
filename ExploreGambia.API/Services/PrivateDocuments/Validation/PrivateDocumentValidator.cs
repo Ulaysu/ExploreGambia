@@ -1,0 +1,261 @@
+using ExploreGambia.API.Exceptions;
+using ExploreGambia.API.Models.Configurations;
+using ExploreGambia.API.Models.PrivateDocuments;
+using Microsoft.Extensions.Options;
+
+namespace ExploreGambia.API.Services.PrivateDocuments.Validation;
+
+public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
+{
+    private const int SignatureLength = 8;
+    private readonly IPrivateDocumentFileNameValidator fileNameValidator;
+    private readonly long maximumSizeBytes;
+    private readonly HashSet<string> allowedContentTypes;
+
+    public PrivateDocumentValidator(
+        IPrivateDocumentFileNameValidator fileNameValidator,
+        IOptions<PrivateDocumentStorageOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(fileNameValidator);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var configuredOptions = options.Value;
+        if (configuredOptions.MaxFileSizeBytes <= 0 ||
+            configuredOptions.AllowedContentTypes is null ||
+            configuredOptions.AllowedContentTypes.Length == 0)
+        {
+            throw new DocumentConfigurationException();
+        }
+
+        this.fileNameValidator = fileNameValidator;
+        maximumSizeBytes = configuredOptions.MaxFileSizeBytes;
+        allowedContentTypes = new HashSet<string>(
+            configuredOptions.AllowedContentTypes,
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    public async ValueTask<ValidatedPrivateDocument> ValidateAsync(
+        Stream? content,
+        string? originalFileName,
+        string? contentType,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (content is null || !content.CanRead)
+        {
+            throw new DocumentValidationException(
+                "The document content stream must be readable.");
+        }
+
+        fileNameValidator.Validate(originalFileName);
+        var normalizedContentType = ValidateContentType(contentType);
+        var originalPosition = GetPosition(content);
+        MemoryStream? replayBuffer = content.CanSeek
+            ? null
+            : new MemoryStream(
+                capacity: (int)Math.Min(maximumSizeBytes, 81_920));
+
+        try
+        {
+            var inspection = await InspectAsync(
+                content,
+                replayBuffer,
+                cancellationToken);
+
+            ValidateFormat(
+                originalFileName!,
+                normalizedContentType,
+                inspection.Signature);
+
+            if (content.CanSeek)
+            {
+                content.Position = originalPosition;
+                return new ValidatedPrivateDocument(
+                    content,
+                    normalizedContentType,
+                    inspection.SizeBytes,
+                    ownsContent: false);
+            }
+
+            replayBuffer!.Position = 0;
+            return new ValidatedPrivateDocument(
+                replayBuffer,
+                normalizedContentType,
+                inspection.SizeBytes,
+                ownsContent: true);
+        }
+        catch (OperationCanceledException)
+        {
+            await DisposeReplayBufferAsync(replayBuffer);
+            RestorePosition(content, originalPosition);
+            throw;
+        }
+        catch (DocumentValidationException)
+        {
+            await DisposeReplayBufferAsync(replayBuffer);
+            RestorePosition(content, originalPosition);
+            throw;
+        }
+        catch (Exception exception)
+            when (exception is IOException or NotSupportedException)
+        {
+            await DisposeReplayBufferAsync(replayBuffer);
+            RestorePosition(content, originalPosition);
+            throw new DocumentValidationException(
+                "The document content stream could not be read.",
+                exception);
+        }
+    }
+
+    private string ValidateContentType(string? contentType)
+    {
+        if (string.IsNullOrWhiteSpace(contentType) ||
+            !allowedContentTypes.Contains(contentType))
+        {
+            throw new DocumentValidationException(
+                "The document has an unsupported content type.");
+        }
+
+        return contentType.ToLowerInvariant();
+    }
+
+    private async ValueTask<InspectionResult> InspectAsync(
+        Stream content,
+        MemoryStream? replayBuffer,
+        CancellationToken cancellationToken)
+    {
+        var signature = new byte[SignatureLength];
+        var buffer = new byte[81_920];
+        long totalBytes = 0;
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var remainingAllowedBytes = maximumSizeBytes - totalBytes;
+            var readLength = remainingAllowedBytes >= buffer.Length
+                ? buffer.Length
+                : checked((int)remainingAllowedBytes + 1);
+
+            var bytesRead = await content.ReadAsync(
+                buffer.AsMemory(0, readLength),
+                cancellationToken);
+
+            if (bytesRead == 0)
+            {
+                break;
+            }
+
+            var signatureBytesNeeded = SignatureLength -
+                (int)Math.Min(totalBytes, SignatureLength);
+            if (signatureBytesNeeded > 0)
+            {
+                buffer.AsSpan(0, Math.Min(bytesRead, signatureBytesNeeded))
+                    .CopyTo(signature.AsSpan((int)totalBytes));
+            }
+
+            if (replayBuffer is not null)
+            {
+                await replayBuffer.WriteAsync(
+                    buffer.AsMemory(0, bytesRead),
+                    cancellationToken);
+            }
+
+            totalBytes += bytesRead;
+            if (totalBytes > maximumSizeBytes)
+            {
+                throw new DocumentValidationException(
+                    "The document exceeds the maximum allowed size.");
+            }
+        }
+
+        if (totalBytes == 0)
+        {
+            throw new DocumentValidationException(
+                "The document must not be empty.");
+        }
+
+        return new InspectionResult(signature, totalBytes);
+    }
+
+    private static void ValidateFormat(
+        string originalFileName,
+        string contentType,
+        byte[] signature)
+    {
+        var extension = Path.GetExtension(originalFileName);
+        var isJpeg = signature.Length >= 3 &&
+            signature[0] == 0xFF &&
+            signature[1] == 0xD8 &&
+            signature[2] == 0xFF;
+        var isPng = signature.AsSpan().StartsWith(
+            new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+
+        var agrees = isJpeg
+            ? contentType == "image/jpeg" &&
+                (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                 extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+            : isPng &&
+                contentType == "image/png" &&
+                extension.Equals(".png", StringComparison.OrdinalIgnoreCase);
+
+        if (!agrees)
+        {
+            throw new DocumentValidationException(
+                "The document format does not match its filename and content type.");
+        }
+    }
+
+    private static long GetPosition(Stream content)
+    {
+        if (!content.CanSeek)
+        {
+            return 0;
+        }
+
+        try
+        {
+            return content.Position;
+        }
+        catch (Exception exception)
+            when (exception is IOException or NotSupportedException)
+        {
+            throw new DocumentValidationException(
+                "The document content stream could not be read.",
+                exception);
+        }
+    }
+
+    private static void RestorePosition(Stream content, long position)
+    {
+        if (!content.CanSeek)
+        {
+            return;
+        }
+
+        try
+        {
+            content.Position = position;
+        }
+        catch (Exception exception)
+            when (exception is IOException or NotSupportedException)
+        {
+            throw new DocumentValidationException(
+                "The document content stream position could not be restored.",
+                exception);
+        }
+    }
+
+    private static async ValueTask DisposeReplayBufferAsync(
+        MemoryStream? replayBuffer)
+    {
+        if (replayBuffer is not null)
+        {
+            await replayBuffer.DisposeAsync();
+        }
+    }
+
+    private sealed record InspectionResult(
+        byte[] Signature,
+        long SizeBytes);
+}
