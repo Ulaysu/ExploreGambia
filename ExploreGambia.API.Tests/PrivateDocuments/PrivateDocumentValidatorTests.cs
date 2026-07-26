@@ -211,6 +211,38 @@ public sealed class PrivateDocumentValidatorTests
         Assert.Equal(JpegBytes.Length, result.SizeBytes);
     }
 
+    [Fact]
+    public async Task ValidateAsync_WithPreCancelledToken_ThrowsCancellation()
+    {
+        await using var content = new MemoryStream(JpegBytes);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var validator = CreateValidator();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await validator.ValidateAsync(
+                content,
+                "passport.jpg",
+                "image/jpeg",
+                cancellation.Token));
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenBufferingIsCancelled_StopsReading()
+    {
+        await using var content = new BlockingReadStream();
+        using var cancellation = new CancellationTokenSource(
+            TimeSpan.FromMilliseconds(100));
+        var validator = CreateValidator();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await validator.ValidateAsync(
+                content,
+                "passport.jpg",
+                "image/jpeg",
+                cancellation.Token));
+    }
+
     private static PrivateDocumentValidator CreateValidator(
         long maximumSizeBytes = 5 * 1024 * 1024)
     {
@@ -275,5 +307,36 @@ public sealed class PrivateDocumentValidatorTests
         long reportedLength) : MemoryStream(bytes)
     {
         public override long Length => reportedLength;
+    }
+
+    private sealed class BlockingReadStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+        public override void SetLength(long value) =>
+            throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
     }
 }
