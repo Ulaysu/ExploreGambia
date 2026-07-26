@@ -6,6 +6,9 @@ namespace ExploreGambia.API.Exceptions;
 /// </summary>
 public sealed class DocumentValidationException : Exception
 {
+    public const string SafeMessage =
+        "The private document failed validation.";
+
     public DocumentValidationException(string message)
         : base(message)
     {
