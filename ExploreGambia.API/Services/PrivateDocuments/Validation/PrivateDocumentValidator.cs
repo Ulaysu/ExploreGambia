@@ -203,8 +203,7 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
     {
         var extension = Path.GetExtension(originalFileName);
         var isJpeg = HasJpegSignature(signature);
-        var isPng = signature.AsSpan().StartsWith(
-            new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+        var isPng = HasPngSignature(signature);
 
         var agrees = isJpeg
             ? contentType == "image/jpeg" &&
@@ -227,6 +226,14 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
             signature[0] == 0xFF &&
             signature[1] == 0xD8 &&
             signature[2] == 0xFF;
+    }
+
+    private static bool HasPngSignature(byte[] signature)
+    {
+        ReadOnlySpan<byte> pngSignature =
+            [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+        return signature.AsSpan().StartsWith(pngSignature);
     }
 
     private static long GetPosition(Stream content)
