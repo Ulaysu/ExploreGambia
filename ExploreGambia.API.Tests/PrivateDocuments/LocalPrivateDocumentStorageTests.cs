@@ -41,6 +41,23 @@ public sealed class LocalPrivateDocumentStorageTests : IDisposable
             StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task DeleteAsync_RemovesDocumentAndIsIdempotent()
+    {
+        var storage = CreateStorage();
+        await using var upload = new MemoryStream(JpegBytes);
+        var stored = await storage.UploadAsync(
+            upload,
+            "passport.jpg",
+            "image/jpeg");
+
+        await storage.DeleteAsync(stored.StorageKey);
+        await storage.DeleteAsync(stored.StorageKey);
+
+        await Assert.ThrowsAsync<DocumentNotFoundException>(
+            () => storage.OpenReadAsync(stored.StorageKey));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(rootPath))
