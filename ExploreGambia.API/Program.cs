@@ -105,6 +105,15 @@ builder.Services
     .AddOptions<PrivateDocumentStorageOptions>()
     .BindConfiguration(PrivateDocumentStorageOptions.SectionName)
     .ValidateOnStart();
+builder.Services.AddSingleton<
+    IConfigureOptions<CloudinaryPrivateDocumentStorageOptions>,
+    CloudinaryPrivateDocumentStorageOptionsSetup>();
+builder.Services.AddSingleton<
+    IValidateOptions<CloudinaryPrivateDocumentStorageOptions>,
+    CloudinaryPrivateDocumentStorageStartupValidator>();
+builder.Services
+    .AddOptions<CloudinaryPrivateDocumentStorageOptions>()
+    .ValidateOnStart();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
