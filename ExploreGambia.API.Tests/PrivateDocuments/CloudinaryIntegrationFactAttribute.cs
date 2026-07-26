@@ -33,3 +33,31 @@ public sealed class CloudinaryIntegrationFactAttribute : FactAttribute
         }
     }
 }
+
+internal static class CloudinaryIntegrationAssetCleanup
+{
+    internal static async Task DeleteAllAsync(
+        IEnumerable<string> storageKeys,
+        Func<string, Task> deleteAsync)
+    {
+        var cleanupFailureCount = 0;
+        foreach (var key in storageKeys.Distinct(StringComparer.Ordinal))
+        {
+            try
+            {
+                await deleteAsync(key);
+            }
+            catch
+            {
+                cleanupFailureCount++;
+            }
+        }
+
+        if (cleanupFailureCount > 0)
+        {
+            throw new Xunit.Sdk.XunitException(
+                $"Cloudinary integration cleanup failed for " +
+                $"{cleanupFailureCount} test asset(s). Provider details were redacted.");
+        }
+    }
+}

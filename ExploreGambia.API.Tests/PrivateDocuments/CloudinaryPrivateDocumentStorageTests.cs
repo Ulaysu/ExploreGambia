@@ -62,6 +62,34 @@ public sealed class CloudinaryPrivateDocumentStorageTests
 
         Assert.Equal(DocumentStorageException.SafeMessage, exception.Message);
         Assert.DoesNotContain("provider", exception.Message);
+        Assert.Equal(Key, client.DeleteRequest?.PublicId);
+        Assert.Equal(CancellationToken.None, client.DeleteCancellationToken);
+    }
+
+    [Theory]
+    [InlineData(null, "asset-id")]
+    [InlineData("", "asset-id")]
+    [InlineData("png", "asset-id")]
+    [InlineData("jpg", null)]
+    [InlineData("jpg", "")]
+    public async Task Upload_RejectsMissingOrContradictoryFormatAndAssetIdentity(
+        string? format,
+        string? assetId)
+    {
+        var client = new FakeClient
+        {
+            UploadResponse = new(
+                Key, "image", "authenticated", Jpeg.Length, format, null,
+                "http://public", "https://signed", assetId)
+        };
+        var storage = CreateStorage(client);
+        await using var content = new MemoryStream(Jpeg);
+
+        await Assert.ThrowsAsync<DocumentStorageException>(
+            () => storage.UploadAsync(
+                content, "passport.jpg", "image/jpeg"));
+
+        Assert.Equal(Key, client.DeleteRequest?.PublicId);
     }
 
     [Fact]

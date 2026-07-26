@@ -215,22 +215,21 @@ public sealed class CloudinaryPrivateDocumentIntegrationTests
 
         public async ValueTask DisposeAsync()
         {
-            foreach (var key in keys.Distinct(StringComparer.Ordinal))
+            try
             {
-                try
-                {
-                    await Client.DeleteAsync(
+                await CloudinaryIntegrationAssetCleanup.DeleteAllAsync(
+                    keys,
+                    async key =>
+                    {
+                        await Client.DeleteAsync(
                         new CloudinaryDeleteRequest(key),
                         CancellationToken.None);
-                }
-                catch
-                {
-                    // Cleanup must attempt every registered asset. The test
-                    // result remains authoritative if provider cleanup fails.
-                }
+                    });
             }
-
-            HttpClient.Dispose();
+            finally
+            {
+                HttpClient.Dispose();
+            }
         }
 
         private static string Required(string variable) =>
@@ -284,5 +283,32 @@ public sealed class CloudinaryPrivateDocumentIntegrationTests
             CloudinaryDeleteRequest request,
             CancellationToken cancellationToken) =>
             Task.FromResult(new CloudinaryDeleteResponse("not found"));
+    }
+}
+
+public sealed class CloudinaryIntegrationAssetCleanupTests
+{
+    [Fact]
+    public async Task Cleanup_AttemptsEveryAssetAndRedactsProviderFailures()
+    {
+        var attempted = new List<string>();
+
+        var exception = await Assert.ThrowsAsync<Xunit.Sdk.XunitException>(
+            () => CloudinaryIntegrationAssetCleanup.DeleteAllAsync(
+                ["first", "second", "third"],
+                key =>
+                {
+                    attempted.Add(key);
+                    return key == "second"
+                        ? Task.FromException(
+                            new Exception(
+                                "api_secret=secret https://signed.example"))
+                        : Task.CompletedTask;
+                }));
+
+        Assert.Equal(["first", "second", "third"], attempted);
+        Assert.Contains("1 test asset", exception.Message);
+        Assert.DoesNotContain("secret", exception.Message);
+        Assert.DoesNotContain("signed.example", exception.Message);
     }
 }

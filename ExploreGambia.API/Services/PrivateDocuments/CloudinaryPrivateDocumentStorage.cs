@@ -20,6 +20,7 @@ internal sealed class CloudinaryPrivateDocumentStorage(
         await using var validated = await validator.ValidateAsync(
             content, originalFileName, contentType, cancellationToken);
         var storageKey = keyGenerator.GenerateKey();
+        var providerAcceptedUpload = false;
 
         try
         {
@@ -29,8 +30,13 @@ internal sealed class CloudinaryPrivateDocumentStorage(
                     storageKey,
                     validated.ContentType),
                 cancellationToken);
+            providerAcceptedUpload = true;
 
-            ValidateUploadResponse(response, storageKey, validated.SizeBytes);
+            ValidateUploadResponse(
+                response,
+                storageKey,
+                validated.ContentType,
+                validated.SizeBytes);
             cancellationToken.ThrowIfCancellationRequested();
             return new StoredDocumentResult(
                 storageKey,
@@ -39,7 +45,12 @@ internal sealed class CloudinaryPrivateDocumentStorage(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await TryDeleteAfterCancellationAsync(storageKey);
+            await TryDeleteUncertainUploadAsync(storageKey);
+            throw;
+        }
+        catch (DocumentStorageException) when (providerAcceptedUpload)
+        {
+            await TryDeleteUncertainUploadAsync(storageKey);
             throw;
         }
         catch (DocumentStorageException)
@@ -128,19 +139,32 @@ internal sealed class CloudinaryPrivateDocumentStorage(
     private static void ValidateUploadResponse(
         CloudinaryUploadResponse response,
         string storageKey,
+        string contentType,
         long expectedSize)
     {
+        var expectedFormat = contentType switch
+        {
+            "image/jpeg" => new[] { "jpg", "jpeg" },
+            "image/png" => ["png"],
+            _ => []
+        };
+
         if (!string.IsNullOrWhiteSpace(response.Error) ||
             !string.Equals(response.PublicId, storageKey, StringComparison.Ordinal) ||
             !string.Equals(response.ResourceType, "image", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(response.DeliveryType, "authenticated", StringComparison.OrdinalIgnoreCase) ||
-            response.Bytes != expectedSize)
+            response.Bytes != expectedSize ||
+            string.IsNullOrWhiteSpace(response.AssetId) ||
+            string.IsNullOrWhiteSpace(response.Format) ||
+            !expectedFormat.Contains(
+                response.Format,
+                StringComparer.OrdinalIgnoreCase))
         {
             throw new DocumentStorageException();
         }
     }
 
-    private async Task TryDeleteAfterCancellationAsync(string storageKey)
+    private async Task TryDeleteUncertainUploadAsync(string storageKey)
     {
         try
         {

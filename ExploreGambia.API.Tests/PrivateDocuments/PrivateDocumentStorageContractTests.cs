@@ -241,7 +241,7 @@ public sealed class FakeCloudinaryPrivateDocumentStorageContractTests
             return new CloudinaryUploadResponse(
                 request.PublicId, "image", "authenticated", bytes.Length,
                 request.ContentType == "image/png" ? "png" : "jpg",
-                null, null, null, null);
+                null, null, null, "fake-asset-id");
         }
 
         public Task<CloudinaryReadResponse> OpenReadAsync(
