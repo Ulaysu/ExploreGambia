@@ -13,6 +13,19 @@ public sealed class PrivateDocumentValidatorTests
     private static readonly byte[] PngBytes =
         [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01];
 
+    public static TheoryData<byte[]> UnsupportedDocuments =>
+        new()
+        {
+            System.Text.Encoding.UTF8.GetBytes("<svg></svg>"),
+            [0x47, 0x49, 0x46, 0x38, 0x39, 0x61],
+            System.Text.Encoding.ASCII.GetBytes("%PDF-1.7"),
+            [0x4D, 0x5A, 0x90, 0x00],
+            [0x50, 0x4B, 0x03, 0x04],
+            System.Text.Encoding.UTF8.GetBytes("<html></html>"),
+            System.Text.Encoding.UTF8.GetBytes("#!/bin/sh"),
+            System.Text.Encoding.UTF8.GetBytes("RIFF1234WEBP")
+        };
+
     [Theory]
     [InlineData("passport.jpg", "image/jpeg")]
     [InlineData("passport.jpeg", "image/jpeg")]
@@ -87,6 +100,21 @@ public sealed class PrivateDocumentValidatorTests
                 content,
                 fileName,
                 contentType));
+    }
+
+    [Theory]
+    [MemberData(nameof(UnsupportedDocuments))]
+    public async Task ValidateAsync_WithUnsupportedFormat_Throws(
+        byte[] bytes)
+    {
+        await using var content = new MemoryStream(bytes);
+        var validator = CreateValidator();
+
+        await Assert.ThrowsAsync<DocumentValidationException>(
+            async () => await validator.ValidateAsync(
+                content,
+                "document.jpg",
+                "image/jpeg"));
     }
 
     private static PrivateDocumentValidator CreateValidator(
