@@ -111,13 +111,19 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
     private string ValidateContentType(string? contentType)
     {
         if (string.IsNullOrWhiteSpace(contentType) ||
-            !allowedContentTypes.Contains(contentType))
+            !allowedContentTypes.Contains(contentType) ||
+            (!contentType.Equals("image/jpeg", StringComparison.OrdinalIgnoreCase) &&
+             !contentType.Equals("image/png", StringComparison.OrdinalIgnoreCase)))
         {
             throw new DocumentValidationException(
                 "The document has an unsupported content type.");
         }
 
-        return contentType.ToLowerInvariant();
+        return contentType.Equals(
+            "image/jpeg",
+            StringComparison.OrdinalIgnoreCase)
+            ? "image/jpeg"
+            : "image/png";
     }
 
     private async ValueTask<InspectionResult> InspectAsync(
