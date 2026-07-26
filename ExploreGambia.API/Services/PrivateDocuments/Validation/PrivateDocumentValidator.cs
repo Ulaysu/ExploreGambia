@@ -202,10 +202,7 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
         byte[] signature)
     {
         var extension = Path.GetExtension(originalFileName);
-        var isJpeg = signature.Length >= 3 &&
-            signature[0] == 0xFF &&
-            signature[1] == 0xD8 &&
-            signature[2] == 0xFF;
+        var isJpeg = HasJpegSignature(signature);
         var isPng = signature.AsSpan().StartsWith(
             new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
 
@@ -222,6 +219,14 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
             throw new DocumentValidationException(
                 "The document format does not match its filename and content type.");
         }
+    }
+
+    private static bool HasJpegSignature(byte[] signature)
+    {
+        return signature.Length >= 3 &&
+            signature[0] == 0xFF &&
+            signature[1] == 0xD8 &&
+            signature[2] == 0xFF;
     }
 
     private static long GetPosition(Stream content)
