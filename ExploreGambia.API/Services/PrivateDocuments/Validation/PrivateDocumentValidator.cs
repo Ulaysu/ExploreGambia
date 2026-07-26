@@ -169,13 +169,20 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
             }
         }
 
-        if (totalBytes == 0)
+        EnsureNotEmpty(totalBytes);
+
+        return new InspectionResult(signature, totalBytes);
+    }
+
+    private static void EnsureNotEmpty(long inspectedSizeBytes)
+    {
+        // Do not trust Stream.Length: non-seekable streams do not expose it,
+        // and custom seekable streams may report misleading metadata.
+        if (inspectedSizeBytes == 0)
         {
             throw new DocumentValidationException(
                 "The document must not be empty.");
         }
-
-        return new InspectionResult(signature, totalBytes);
     }
 
     private static void ValidateFormat(
