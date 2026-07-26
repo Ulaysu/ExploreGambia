@@ -12,5 +12,12 @@ public sealed class PrivateDocumentFileNameValidator
             throw new DocumentValidationException(
                 "An original filename is required.");
         }
+
+        if (originalFileName.Contains('/') ||
+            originalFileName.Contains('\\'))
+        {
+            throw new DocumentValidationException(
+                "The original filename must not contain directory separators.");
+        }
     }
 }
