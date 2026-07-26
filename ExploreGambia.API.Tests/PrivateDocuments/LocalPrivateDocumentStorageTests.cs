@@ -58,6 +58,30 @@ public sealed class LocalPrivateDocumentStorageTests : IDisposable
             () => storage.OpenReadAsync(stored.StorageKey));
     }
 
+    [Fact]
+    public async Task UploadAsync_WhenWriteIsCancelled_LeavesNoFiles()
+    {
+        var storage = CreateStorage();
+        await using var upload = new CancelOnReplayStream(JpegBytes);
+        using var cancellation = new CancellationTokenSource(
+            TimeSpan.FromMilliseconds(100));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => storage.UploadAsync(
+                upload,
+                "passport.jpg",
+                "image/jpeg",
+                cancellation.Token));
+
+        var remainingFiles = Directory.Exists(rootPath)
+            ? Directory.EnumerateFiles(
+                rootPath,
+                "*",
+                SearchOption.AllDirectories)
+            : [];
+        Assert.Empty(remainingFiles);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(rootPath))
@@ -90,5 +114,59 @@ public sealed class LocalPrivateDocumentStorageTests : IDisposable
             documentValidator,
             keyGenerator,
             options);
+    }
+
+    private sealed class CancelOnReplayStream(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream inner = new(bytes);
+        private bool replay;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => true;
+        public override bool CanWrite => false;
+        public override long Length => inner.Length;
+        public override long Position
+        {
+            get => inner.Position;
+            set
+            {
+                replay |= value == 0 && inner.Position > 0;
+                inner.Position = value;
+            }
+        }
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            if (replay)
+            {
+                await Task.Delay(
+                    Timeout.InfiniteTimeSpan,
+                    cancellationToken);
+            }
+
+            return await inner.ReadAsync(buffer, cancellationToken);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            inner.Read(buffer, offset, count);
+        public override long Seek(long offset, SeekOrigin origin) =>
+            inner.Seek(offset, origin);
+        public override void Flush() => throw new NotSupportedException();
+        public override void SetLength(long value) =>
+            throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }
