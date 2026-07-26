@@ -65,6 +65,7 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
             $"{paths.MetadataPath}.{temporaryToken}.tmp";
         var publishedContent = false;
         var publishedMetadata = false;
+        var uploadCompleted = false;
 
         try
         {
@@ -91,6 +92,7 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
                 temporaryContentPath,
                 paths.ContentPath);
             publishedContent = true;
+            uploadCompleted = true;
 
             return new StoredDocumentResult(
                 storageKey,
@@ -99,22 +101,24 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         }
         catch (OperationCanceledException)
         {
-            CleanupUpload(
-                temporaryContentPath,
-                temporaryMetadataPath,
-                publishedContent ? paths.ContentPath : null,
-                publishedMetadata ? paths.MetadataPath : null);
             throw;
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException)
         {
+            throw new DocumentStorageException(exception);
+        }
+        finally
+        {
             CleanupUpload(
                 temporaryContentPath,
                 temporaryMetadataPath,
-                publishedContent ? paths.ContentPath : null,
-                publishedMetadata ? paths.MetadataPath : null);
-            throw new DocumentStorageException(exception);
+                !uploadCompleted && publishedContent
+                    ? paths.ContentPath
+                    : null,
+                !uploadCompleted && publishedMetadata
+                    ? paths.MetadataPath
+                    : null);
         }
     }
 
