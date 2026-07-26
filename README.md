@@ -22,6 +22,7 @@ The API is built with .NET 8, Entity Framework Core, PostgreSQL, ASP.NET Core Id
 - [Testing](#testing)
 - [Logging](#logging)
 - [Deployment Notes](#deployment-notes)
+- [Private document storage](docs/private-document-storage.md)
 
 ## Features
 
