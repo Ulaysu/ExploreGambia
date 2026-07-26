@@ -55,6 +55,7 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
             ? null
             : new MemoryStream(
                 capacity: (int)Math.Min(maximumSizeBytes, 81_920));
+        var replayOwnershipTransferred = false;
 
         try
         {
@@ -78,6 +79,7 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
             }
 
             replayBuffer!.Position = 0;
+            replayOwnershipTransferred = true;
             return new ValidatedPrivateDocument(
                 replayBuffer,
                 normalizedContentType,
@@ -86,24 +88,26 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
         }
         catch (OperationCanceledException)
         {
-            await DisposeReplayBufferAsync(replayBuffer);
             throw;
         }
         catch (DocumentValidationException)
         {
-            await DisposeReplayBufferAsync(replayBuffer);
             throw;
         }
         catch (Exception exception)
             when (exception is IOException or NotSupportedException)
         {
-            await DisposeReplayBufferAsync(replayBuffer);
             throw new DocumentValidationException(
                 "The document content stream could not be read.",
                 exception);
         }
         finally
         {
+            if (!replayOwnershipTransferred)
+            {
+                await DisposeReplayBufferAsync(replayBuffer);
+            }
+
             RestorePosition(content, originalPosition);
         }
     }
