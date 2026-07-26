@@ -209,19 +209,32 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
                 "The document has an unsupported file signature.");
         }
 
-        var agrees = detectedFormat == DocumentFormat.Jpeg
-            ? contentType == "image/jpeg" &&
-                (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                 extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
-            : detectedFormat == DocumentFormat.Png &&
-                contentType == "image/png" &&
-                extension.Equals(".png", StringComparison.OrdinalIgnoreCase);
-
-        if (!agrees)
+        if (!FormatMetadataAgrees(
+                detectedFormat,
+                extension,
+                contentType))
         {
             throw new DocumentValidationException(
                 "The document format does not match its filename and content type.");
         }
+    }
+
+    private static bool FormatMetadataAgrees(
+        DocumentFormat detectedFormat,
+        string extension,
+        string contentType)
+    {
+        return detectedFormat switch
+        {
+            DocumentFormat.Jpeg =>
+                contentType == "image/jpeg" &&
+                (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                 extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)),
+            DocumentFormat.Png =>
+                contentType == "image/png" &&
+                extension.Equals(".png", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
     }
 
     private static DocumentFormat DetectFormat(byte[] signature)
