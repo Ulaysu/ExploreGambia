@@ -77,6 +77,7 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
                 cancellationToken);
             await WriteMetadataAsync(
                 new LocalDocumentMetadata(
+                    1,
                     validated.ContentType,
                     validated.SizeBytes),
                 temporaryMetadataPath,
@@ -296,7 +297,9 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
             cancellationToken: cancellationToken);
 
         if (metadata is null ||
-            string.IsNullOrWhiteSpace(metadata.ContentType) ||
+            metadata.Version != 1 ||
+            (metadata.ContentType != "image/jpeg" &&
+             metadata.ContentType != "image/png") ||
             metadata.SizeBytes <= 0)
         {
             throw new JsonException("Invalid private document metadata.");
@@ -331,6 +334,7 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         string MetadataPath);
 
     private sealed record LocalDocumentMetadata(
+        int Version,
         string ContentType,
         long SizeBytes);
 }
