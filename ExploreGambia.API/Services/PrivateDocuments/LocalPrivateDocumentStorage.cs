@@ -132,7 +132,7 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         if (!File.Exists(paths.ContentPath) ||
             !File.Exists(paths.MetadataPath))
         {
-            throw new DocumentNotFoundException();
+            throw CreateNotFoundException();
         }
 
         FileStream? content = null;
@@ -164,12 +164,12 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         catch (FileNotFoundException)
         {
             content?.Dispose();
-            throw new DocumentNotFoundException();
+            throw CreateNotFoundException();
         }
         catch (DirectoryNotFoundException)
         {
             content?.Dispose();
-            throw new DocumentNotFoundException();
+            throw CreateNotFoundException();
         }
         catch (OperationCanceledException)
         {
@@ -348,6 +348,10 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
             }
         }
     }
+
+    private static DocumentNotFoundException CreateNotFoundException() =>
+        // Never include the opaque storage key or local path in the exception.
+        new();
 
     private sealed record LocalDocumentPaths(
         string ContentPath,
