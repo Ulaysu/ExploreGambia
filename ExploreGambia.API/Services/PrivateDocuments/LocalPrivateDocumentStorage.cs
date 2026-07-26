@@ -200,10 +200,12 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
     private LocalDocumentPaths ResolvePaths(string storageKey)
     {
         if (string.IsNullOrWhiteSpace(storageKey) ||
+            storageKey.Length > 512 ||
             Path.IsPathRooted(storageKey) ||
             storageKey.Contains('\\') ||
             storageKey.Split('/').Any(segment =>
                 segment.Length == 0 ||
+                segment.Length > 128 ||
                 segment is "." or ".." ||
                 segment.Any(character =>
                     !char.IsAsciiLetterOrDigit(character) &&
