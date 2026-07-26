@@ -1,0 +1,330 @@
+using ExploreGambia.API.Exceptions;
+using ExploreGambia.API.Models.PrivateDocuments;
+using ExploreGambia.API.Services.PrivateDocuments.Validation;
+using System.Text.Json;
+
+namespace ExploreGambia.API.Services.PrivateDocuments;
+
+public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
+{
+    private const string ContentSuffix = ".content";
+    private const string MetadataSuffix = ".metadata.json";
+    private readonly IPrivateDocumentValidator validator;
+    private readonly IPrivateDocumentStorageKeyGenerator keyGenerator;
+    private readonly string rootPath;
+    private readonly string rootPathWithSeparator;
+    private readonly StringComparison pathComparison;
+
+    public LocalPrivateDocumentStorage(
+        IPrivateDocumentValidator validator,
+        IPrivateDocumentStorageKeyGenerator keyGenerator,
+        string rootPath)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(keyGenerator);
+
+        if (string.IsNullOrWhiteSpace(rootPath) ||
+            !Path.IsPathFullyQualified(rootPath))
+        {
+            throw new DocumentConfigurationException();
+        }
+
+        this.validator = validator;
+        this.keyGenerator = keyGenerator;
+        this.rootPath = Path.TrimEndingDirectorySeparator(
+            Path.GetFullPath(rootPath));
+        rootPathWithSeparator = this.rootPath +
+            Path.DirectorySeparatorChar;
+        pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+    }
+
+    public async Task<StoredDocumentResult> UploadAsync(
+        Stream content,
+        string originalFileName,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        await using var validated = await validator.ValidateAsync(
+            content,
+            originalFileName,
+            contentType,
+            cancellationToken);
+
+        var storageKey = keyGenerator.GenerateKey();
+        var paths = ResolvePaths(storageKey);
+        var temporaryToken = Guid.NewGuid().ToString("N");
+        var temporaryContentPath =
+            $"{paths.ContentPath}.{temporaryToken}.tmp";
+        var temporaryMetadataPath =
+            $"{paths.MetadataPath}.{temporaryToken}.tmp";
+        var publishedContent = false;
+        var publishedMetadata = false;
+
+        try
+        {
+            Directory.CreateDirectory(
+                Path.GetDirectoryName(paths.ContentPath)!);
+
+            await WriteContentAsync(
+                validated.Content,
+                temporaryContentPath,
+                cancellationToken);
+            await WriteMetadataAsync(
+                new LocalDocumentMetadata(
+                    validated.ContentType,
+                    validated.SizeBytes),
+                temporaryMetadataPath,
+                cancellationToken);
+
+            File.Move(
+                temporaryMetadataPath,
+                paths.MetadataPath,
+                overwrite: false);
+            publishedMetadata = true;
+            File.Move(
+                temporaryContentPath,
+                paths.ContentPath,
+                overwrite: false);
+            publishedContent = true;
+
+            return new StoredDocumentResult(
+                storageKey,
+                validated.ContentType,
+                validated.SizeBytes);
+        }
+        catch (OperationCanceledException)
+        {
+            CleanupUpload(
+                temporaryContentPath,
+                temporaryMetadataPath,
+                publishedContent ? paths.ContentPath : null,
+                publishedMetadata ? paths.MetadataPath : null);
+            throw;
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException)
+        {
+            CleanupUpload(
+                temporaryContentPath,
+                temporaryMetadataPath,
+                publishedContent ? paths.ContentPath : null,
+                publishedMetadata ? paths.MetadataPath : null);
+            throw new DocumentStorageException(exception);
+        }
+    }
+
+    public async Task<StoredDocumentReadResult> OpenReadAsync(
+        string storageKey,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = ResolvePaths(storageKey);
+
+        if (!File.Exists(paths.ContentPath) ||
+            !File.Exists(paths.MetadataPath))
+        {
+            throw new DocumentNotFoundException();
+        }
+
+        FileStream? content = null;
+        try
+        {
+            var metadata = await ReadMetadataAsync(
+                paths.MetadataPath,
+                cancellationToken);
+            content = new FileStream(
+                paths.ContentPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 81_920,
+                FileOptions.Asynchronous |
+                FileOptions.SequentialScan);
+
+            return new StoredDocumentReadResult(
+                content,
+                metadata.ContentType,
+                metadata.SizeBytes);
+        }
+        catch (FileNotFoundException)
+        {
+            content?.Dispose();
+            throw new DocumentNotFoundException();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            content?.Dispose();
+            throw new DocumentNotFoundException();
+        }
+        catch (OperationCanceledException)
+        {
+            content?.Dispose();
+            throw;
+        }
+        catch (Exception exception)
+            when (exception is IOException or
+                UnauthorizedAccessException or
+                JsonException)
+        {
+            content?.Dispose();
+            throw new DocumentStorageException(exception);
+        }
+    }
+
+    public Task DeleteAsync(
+        string storageKey,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var paths = ResolvePaths(storageKey);
+
+        try
+        {
+            File.Delete(paths.ContentPath);
+            File.Delete(paths.MetadataPath);
+            return Task.CompletedTask;
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new DocumentStorageException(exception);
+        }
+    }
+
+    private LocalDocumentPaths ResolvePaths(string storageKey)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey) ||
+            Path.IsPathRooted(storageKey) ||
+            storageKey.Contains('\\') ||
+            storageKey.Split('/').Any(segment =>
+                segment.Length == 0 ||
+                segment is "." or ".." ||
+                segment.Any(character =>
+                    !char.IsAsciiLetterOrDigit(character) &&
+                    character is not '-' and not '_')))
+        {
+            throw new DocumentValidationException(
+                "The private document storage key is invalid.");
+        }
+
+        var relativePath = storageKey.Replace(
+            '/',
+            Path.DirectorySeparatorChar);
+        var basePath = EnsureBelowRoot(
+            Path.GetFullPath(
+                Path.Combine(rootPath, relativePath)));
+
+        return new LocalDocumentPaths(
+            EnsureBelowRoot(basePath + ContentSuffix),
+            EnsureBelowRoot(basePath + MetadataSuffix));
+    }
+
+    private string EnsureBelowRoot(string candidatePath)
+    {
+        if (!candidatePath.StartsWith(
+                rootPathWithSeparator,
+                pathComparison))
+        {
+            throw new DocumentValidationException(
+                "The private document storage key is invalid.");
+        }
+
+        return candidatePath;
+    }
+
+    private static async Task WriteContentAsync(
+        Stream source,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        await using var destination = new FileStream(
+            path,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 81_920,
+            FileOptions.Asynchronous |
+            FileOptions.SequentialScan |
+            FileOptions.WriteThrough);
+        await source.CopyToAsync(destination, cancellationToken);
+        await destination.FlushAsync(cancellationToken);
+    }
+
+    private static async Task WriteMetadataAsync(
+        LocalDocumentMetadata metadata,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        await using var destination = new FileStream(
+            path,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 4_096,
+            FileOptions.Asynchronous |
+            FileOptions.WriteThrough);
+        await JsonSerializer.SerializeAsync(
+            destination,
+            metadata,
+            cancellationToken: cancellationToken);
+        await destination.FlushAsync(cancellationToken);
+    }
+
+    private static async Task<LocalDocumentMetadata> ReadMetadataAsync(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        await using var source = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 4_096,
+            FileOptions.Asynchronous |
+            FileOptions.SequentialScan);
+        var metadata = await JsonSerializer.DeserializeAsync<
+            LocalDocumentMetadata>(
+            source,
+            cancellationToken: cancellationToken);
+
+        if (metadata is null ||
+            string.IsNullOrWhiteSpace(metadata.ContentType) ||
+            metadata.SizeBytes <= 0)
+        {
+            throw new JsonException("Invalid private document metadata.");
+        }
+
+        return metadata;
+    }
+
+    private static void CleanupUpload(params string?[] paths)
+    {
+        foreach (var path in paths)
+        {
+            if (path is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch
+            {
+                // Preserve the primary failure. Orphan cleanup can be retried
+                // operationally without exposing a partially published upload.
+            }
+        }
+    }
+
+    private sealed record LocalDocumentPaths(
+        string ContentPath,
+        string MetadataPath);
+
+    private sealed record LocalDocumentMetadata(
+        string ContentType,
+        long SizeBytes);
+}
