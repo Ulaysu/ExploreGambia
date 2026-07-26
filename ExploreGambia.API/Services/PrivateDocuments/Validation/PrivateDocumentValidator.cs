@@ -202,14 +202,18 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
         byte[] signature)
     {
         var extension = Path.GetExtension(originalFileName);
-        var isJpeg = HasJpegSignature(signature);
-        var isPng = HasPngSignature(signature);
+        var detectedFormat = DetectFormat(signature);
+        if (detectedFormat == DocumentFormat.Unknown)
+        {
+            throw new DocumentValidationException(
+                "The document has an unsupported file signature.");
+        }
 
-        var agrees = isJpeg
+        var agrees = detectedFormat == DocumentFormat.Jpeg
             ? contentType == "image/jpeg" &&
                 (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
                  extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
-            : isPng &&
+            : detectedFormat == DocumentFormat.Png &&
                 contentType == "image/png" &&
                 extension.Equals(".png", StringComparison.OrdinalIgnoreCase);
 
@@ -218,6 +222,18 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
             throw new DocumentValidationException(
                 "The document format does not match its filename and content type.");
         }
+    }
+
+    private static DocumentFormat DetectFormat(byte[] signature)
+    {
+        if (HasJpegSignature(signature))
+        {
+            return DocumentFormat.Jpeg;
+        }
+
+        return HasPngSignature(signature)
+            ? DocumentFormat.Png
+            : DocumentFormat.Unknown;
     }
 
     private static bool HasJpegSignature(byte[] signature)
@@ -288,4 +304,11 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
     private sealed record InspectionResult(
         byte[] Signature,
         long SizeBytes);
+
+    private enum DocumentFormat
+    {
+        Unknown,
+        Jpeg,
+        Png
+    }
 }
