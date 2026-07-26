@@ -52,6 +52,43 @@ public sealed class PrivateDocumentValidatorTests
                 contentType));
     }
 
+    [Theory]
+    [InlineData("passport.png", "image/png")]
+    [InlineData("passport.PNG", "IMAGE/PNG")]
+    public async Task ValidateAsync_WithValidPng_Succeeds(
+        string fileName,
+        string contentType)
+    {
+        await using var content = new MemoryStream(PngBytes);
+        var validator = CreateValidator();
+
+        await using var result = await validator.ValidateAsync(
+            content,
+            fileName,
+            contentType);
+
+        Assert.Equal("image/png", result.ContentType);
+        Assert.Equal(PngBytes.Length, result.SizeBytes);
+    }
+
+    [Theory]
+    [InlineData("passport.jpg", "image/png")]
+    [InlineData("passport.png", "image/jpeg")]
+    [InlineData("passport.jpg", "image/jpeg")]
+    public async Task ValidateAsync_WithPngMetadataMismatch_Throws(
+        string fileName,
+        string contentType)
+    {
+        await using var content = new MemoryStream(PngBytes);
+        var validator = CreateValidator();
+
+        await Assert.ThrowsAsync<DocumentValidationException>(
+            async () => await validator.ValidateAsync(
+                content,
+                fileName,
+                contentType));
+    }
+
     private static PrivateDocumentValidator CreateValidator(
         long maximumSizeBytes = 5 * 1024 * 1024)
     {
