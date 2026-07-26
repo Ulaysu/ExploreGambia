@@ -198,6 +198,10 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
             DeleteDocumentFiles(paths);
             return Task.CompletedTask;
         }
+        catch (DirectoryNotFoundException)
+        {
+            return Task.CompletedTask;
+        }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException)
         {
