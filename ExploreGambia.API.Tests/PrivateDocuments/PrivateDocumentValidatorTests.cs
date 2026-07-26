@@ -17,10 +17,10 @@ public sealed class PrivateDocumentValidatorTests
         new()
         {
             System.Text.Encoding.UTF8.GetBytes("<svg></svg>"),
-            [0x47, 0x49, 0x46, 0x38, 0x39, 0x61],
+            new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 },
             System.Text.Encoding.ASCII.GetBytes("%PDF-1.7"),
-            [0x4D, 0x5A, 0x90, 0x00],
-            [0x50, 0x4B, 0x03, 0x04],
+            new byte[] { 0x4D, 0x5A, 0x90, 0x00 },
+            new byte[] { 0x50, 0x4B, 0x03, 0x04 },
             System.Text.Encoding.UTF8.GetBytes("<html></html>"),
             System.Text.Encoding.UTF8.GetBytes("#!/bin/sh"),
             System.Text.Encoding.UTF8.GetBytes("RIFF1234WEBP")
@@ -117,6 +117,43 @@ public sealed class PrivateDocumentValidatorTests
                 "image/jpeg"));
     }
 
+    [Fact]
+    public async Task ValidateAsync_WithNonZeroPosition_RestoresPosition()
+    {
+        var prefixedBytes = new byte[] { 1, 2, 3 }.Concat(JpegBytes).ToArray();
+        await using var content = new MemoryStream(prefixedBytes)
+        {
+            Position = 3
+        };
+        var validator = CreateValidator();
+
+        await using var result = await validator.ValidateAsync(
+            content,
+            "passport.jpg",
+            "image/jpeg");
+
+        Assert.Same(content, result.Content);
+        Assert.Equal(3, content.Position);
+        Assert.Equal(JpegBytes.Length, result.SizeBytes);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithNonSeekableStream_ReplaysAllBytes()
+    {
+        await using var content = new NonSeekableReadStream(JpegBytes);
+        var validator = CreateValidator();
+
+        await using var result = await validator.ValidateAsync(
+            content,
+            "passport.jpg",
+            "image/jpeg");
+        using var copy = new MemoryStream();
+        await result.Content.CopyToAsync(copy);
+
+        Assert.Equal(JpegBytes, copy.ToArray());
+        Assert.NotSame(content, result.Content);
+    }
+
     private static PrivateDocumentValidator CreateValidator(
         long maximumSizeBytes = 5 * 1024 * 1024)
     {
@@ -133,5 +170,46 @@ public sealed class PrivateDocumentValidatorTests
         return new PrivateDocumentValidator(
             fileNameValidator,
             options);
+    }
+
+    private sealed class NonSeekableReadStream(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream inner = new(bytes);
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            inner.Read(buffer, offset, count);
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default) =>
+            inner.ReadAsync(buffer, cancellationToken);
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+        public override void SetLength(long value) =>
+            throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }
