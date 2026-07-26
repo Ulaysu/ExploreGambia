@@ -150,6 +150,12 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
                 FileOptions.Asynchronous |
                 FileOptions.SequentialScan);
 
+            if (content.Length != metadata.SizeBytes)
+            {
+                throw new IOException(
+                    "Private document content size does not match metadata.");
+            }
+
             return new StoredDocumentReadResult(
                 content,
                 metadata.ContentType,
