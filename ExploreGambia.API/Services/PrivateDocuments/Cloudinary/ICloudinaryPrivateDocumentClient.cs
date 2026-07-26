@@ -15,6 +15,9 @@ internal interface ICloudinaryPrivateDocumentClient
         CancellationToken cancellationToken);
 }
 
+internal interface ICloudinaryPrivateDocumentTransport
+    : ICloudinaryPrivateDocumentClient;
+
 internal sealed record CloudinaryUploadRequest(
     Stream Content,
     string PublicId,

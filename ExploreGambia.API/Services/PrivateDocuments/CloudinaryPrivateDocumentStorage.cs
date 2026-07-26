@@ -8,7 +8,8 @@ namespace ExploreGambia.API.Services.PrivateDocuments;
 internal sealed class CloudinaryPrivateDocumentStorage(
     IPrivateDocumentValidator validator,
     IPrivateDocumentStorageKeyGenerator keyGenerator,
-    ICloudinaryPrivateDocumentClient client) : IPrivateDocumentStorage
+    ICloudinaryPrivateDocumentClient client)
+    : IPrivateDocumentStorage, IPrivateDocumentStorageDeleteOutcome
 {
     public async Task<StoredDocumentResult> UploadAsync(
         Stream content,
@@ -92,7 +93,12 @@ internal sealed class CloudinaryPrivateDocumentStorage(
 
     public async Task DeleteAsync(
         string storageKey,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        _ = await DeleteWithOutcomeAsync(storageKey, cancellationToken);
+
+    public async Task<bool> DeleteWithOutcomeAsync(
+        string storageKey,
+        CancellationToken cancellationToken)
     {
         ValidateStorageKey(storageKey);
         try
@@ -106,6 +112,8 @@ internal sealed class CloudinaryPrivateDocumentStorage(
                 throw new InvalidOperationException(
                     "Cloud storage returned an unexpected deletion result.");
             }
+            return string.Equals(
+                response.Result, "not found", StringComparison.OrdinalIgnoreCase);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

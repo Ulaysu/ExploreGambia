@@ -7,7 +7,8 @@ using System.Text.Json;
 
 namespace ExploreGambia.API.Services.PrivateDocuments;
 
-public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
+internal sealed class LocalPrivateDocumentStorage
+    : IPrivateDocumentStorage, IPrivateDocumentStorageDeleteOutcome
 {
     private const string ContentSuffix = ".content";
     private const string MetadataSuffix = ".metadata.json";
@@ -195,21 +196,29 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         }
     }
 
-    public Task DeleteAsync(
+    public async Task DeleteAsync(
         string storageKey,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        _ = await DeleteWithOutcomeAsync(storageKey, cancellationToken);
+
+    public Task<bool> DeleteWithOutcomeAsync(
+        string storageKey,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var paths = ResolvePaths(storageKey);
 
         try
         {
+            var wasMissing =
+                !File.Exists(paths.ContentPath) &&
+                !File.Exists(paths.MetadataPath);
             DeleteDocumentFiles(paths);
-            return Task.CompletedTask;
+            return Task.FromResult(wasMissing);
         }
         catch (DirectoryNotFoundException)
         {
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException)

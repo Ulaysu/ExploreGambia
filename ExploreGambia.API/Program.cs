@@ -98,46 +98,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.Configure<RateLimitingOptions>(
     builder.Configuration.GetSection(RateLimitingOptions.SectionName));
 
-builder.Services.AddSingleton<
-    IPostConfigureOptions<PrivateDocumentStorageOptions>,
-    PrivateDocumentStorageOptionsNormalizer>();
-builder.Services.AddSingleton<
-    IValidateOptions<PrivateDocumentStorageOptions>,
-    PrivateDocumentStorageOptionsValidator>();
-builder.Services
-    .AddOptions<PrivateDocumentStorageOptions>()
-    .BindConfiguration(PrivateDocumentStorageOptions.SectionName)
-    .ValidateOnStart();
-builder.Services.AddSingleton<
-    IConfigureOptions<CloudinaryPrivateDocumentStorageOptions>,
-    CloudinaryPrivateDocumentStorageOptionsSetup>();
-builder.Services.AddSingleton<
-    IValidateOptions<CloudinaryPrivateDocumentStorageOptions>,
-    CloudinaryPrivateDocumentStorageStartupValidator>();
-builder.Services
-    .AddOptions<CloudinaryPrivateDocumentStorageOptions>()
-    .ValidateOnStart();
-builder.Services.AddHttpClient<ICloudinaryPrivateDocumentClient, CloudinaryPrivateDocumentClient>();
-builder.Services.AddSingleton<IPrivateDocumentFileNameValidator, PrivateDocumentFileNameValidator>();
-builder.Services.AddSingleton<IPrivateDocumentValidator, PrivateDocumentValidator>();
-builder.Services.AddSingleton<IPrivateDocumentStorageKeyGenerator, PrivateDocumentStorageKeyGenerator>();
-builder.Services.AddScoped<CloudinaryPrivateDocumentStorage>();
-builder.Services.AddScoped<LocalPrivateDocumentStorage>();
-builder.Services.AddScoped<IPrivateDocumentStorage>(serviceProvider =>
-{
-    var provider = serviceProvider
-        .GetRequiredService<IOptions<PrivateDocumentStorageOptions>>()
-        .Value.Provider;
-    return provider switch
-    {
-        ExploreGambia.API.Models.PrivateDocuments.PrivateDocumentStorageProvider.Cloudinary =>
-            serviceProvider.GetRequiredService<CloudinaryPrivateDocumentStorage>(),
-        ExploreGambia.API.Models.PrivateDocuments.PrivateDocumentStorageProvider.Local =>
-            serviceProvider.GetRequiredService<LocalPrivateDocumentStorage>(),
-        _ => throw new InvalidOperationException(
-            "The selected private document storage provider is unsupported.")
-    };
-});
+builder.Services.AddPrivateDocumentStorage(
+    builder.Configuration,
+    builder.Environment);
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.

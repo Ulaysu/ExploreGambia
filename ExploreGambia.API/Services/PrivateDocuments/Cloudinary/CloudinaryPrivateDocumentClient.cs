@@ -6,7 +6,8 @@ using System.Net;
 
 namespace ExploreGambia.API.Services.PrivateDocuments.Cloudinary;
 
-internal sealed class CloudinaryPrivateDocumentClient : ICloudinaryPrivateDocumentClient
+internal sealed class CloudinaryPrivateDocumentClient
+    : ICloudinaryPrivateDocumentTransport
 {
     private readonly CloudinaryDotNet.Cloudinary cloudinary;
     private readonly HttpClient httpClient;
