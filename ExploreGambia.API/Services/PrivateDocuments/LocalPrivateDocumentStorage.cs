@@ -83,15 +83,13 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
                 temporaryMetadataPath,
                 cancellationToken);
 
-            File.Move(
+            PublishAtomically(
                 temporaryMetadataPath,
-                paths.MetadataPath,
-                overwrite: false);
+                paths.MetadataPath);
             publishedMetadata = true;
-            File.Move(
+            PublishAtomically(
                 temporaryContentPath,
-                paths.ContentPath,
-                overwrite: false);
+                paths.ContentPath);
             publishedContent = true;
 
             return new StoredDocumentResult(
@@ -257,6 +255,18 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
             FileOptions.WriteThrough);
         await source.CopyToAsync(destination, cancellationToken);
         await destination.FlushAsync(cancellationToken);
+    }
+
+    private static void PublishAtomically(
+        string temporaryPath,
+        string destinationPath)
+    {
+        // Temporary and destination files share a directory, so the rename is
+        // atomic on supported local filesystems and never overwrites a key.
+        File.Move(
+            temporaryPath,
+            destinationPath,
+            overwrite: false);
     }
 
     private static async Task WriteMetadataAsync(
