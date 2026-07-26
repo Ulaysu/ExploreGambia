@@ -162,11 +162,7 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
             }
 
             totalBytes += bytesRead;
-            if (totalBytes > maximumSizeBytes)
-            {
-                throw new DocumentValidationException(
-                    "The document exceeds the maximum allowed size.");
-            }
+            EnsureWithinMaximumSize(totalBytes);
         }
 
         EnsureNotEmpty(totalBytes);
@@ -182,6 +178,15 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
         {
             throw new DocumentValidationException(
                 "The document must not be empty.");
+        }
+    }
+
+    private void EnsureWithinMaximumSize(long inspectedSizeBytes)
+    {
+        if (inspectedSizeBytes > maximumSizeBytes)
+        {
+            throw new DocumentValidationException(
+                "The document exceeds the maximum allowed size.");
         }
     }
 
