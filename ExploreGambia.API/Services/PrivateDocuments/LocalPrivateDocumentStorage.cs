@@ -20,7 +20,8 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
     public LocalPrivateDocumentStorage(
         IPrivateDocumentValidator validator,
         IPrivateDocumentStorageKeyGenerator keyGenerator,
-        IOptions<PrivateDocumentStorageOptions> options)
+        IOptions<PrivateDocumentStorageOptions> options,
+        IWebHostEnvironment? environment = null)
     {
         ArgumentNullException.ThrowIfNull(validator);
         ArgumentNullException.ThrowIfNull(keyGenerator);
@@ -42,6 +43,14 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         pathComparison = OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
+
+        if (!string.IsNullOrWhiteSpace(environment?.WebRootPath) &&
+            PathsOverlap(
+                this.rootPath,
+                Path.GetFullPath(environment.WebRootPath)))
+        {
+            throw new DocumentConfigurationException();
+        }
     }
 
     public async Task<StoredDocumentResult> UploadAsync(
@@ -258,6 +267,22 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         }
 
         return candidatePath;
+    }
+
+    private bool PathsOverlap(string firstPath, string secondPath)
+    {
+        var first = Path.TrimEndingDirectorySeparator(firstPath);
+        var second = Path.TrimEndingDirectorySeparator(secondPath);
+        var firstWithSeparator = first + Path.DirectorySeparatorChar;
+        var secondWithSeparator = second + Path.DirectorySeparatorChar;
+
+        return first.Equals(second, pathComparison) ||
+            firstWithSeparator.StartsWith(
+                secondWithSeparator,
+                pathComparison) ||
+            secondWithSeparator.StartsWith(
+                firstWithSeparator,
+                pathComparison);
     }
 
     private static async Task WriteContentAsync(
