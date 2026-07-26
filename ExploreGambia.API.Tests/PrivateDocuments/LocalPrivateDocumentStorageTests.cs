@@ -101,6 +101,31 @@ public sealed class LocalPrivateDocumentStorageTests : IDisposable
             () => storage.DeleteAsync(storageKey));
     }
 
+    [Fact]
+    public async Task UploadAsync_InParallel_UsesIndependentUniqueKeys()
+    {
+        var storage = CreateStorage();
+        var uploadTasks = Enumerable.Range(0, 100)
+            .Select(async index =>
+            {
+                await using var upload = new MemoryStream(JpegBytes);
+                return await storage.UploadAsync(
+                    upload,
+                    $"passport-{index}.jpg",
+                    "image/jpeg");
+            });
+
+        var results = await Task.WhenAll(uploadTasks);
+        var uniqueKeys = results
+            .Select(result => result.StorageKey)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Equal(results.Length, uniqueKeys.Count);
+        Assert.All(
+            results,
+            result => Assert.Equal(JpegBytes.Length, result.SizeBytes));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(rootPath))
