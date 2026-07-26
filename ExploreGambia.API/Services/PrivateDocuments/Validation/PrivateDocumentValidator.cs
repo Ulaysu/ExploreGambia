@@ -2,6 +2,7 @@ using ExploreGambia.API.Exceptions;
 using ExploreGambia.API.Models.Configurations;
 using ExploreGambia.API.Models.PrivateDocuments;
 using Microsoft.Extensions.Options;
+using System.Buffers;
 
 namespace ExploreGambia.API.Services.PrivateDocuments.Validation;
 
@@ -136,48 +137,56 @@ public sealed class PrivateDocumentValidator : IPrivateDocumentValidator
         CancellationToken cancellationToken)
     {
         var signature = new byte[SignatureLength];
-        var buffer = new byte[81_920];
+        var buffer = ArrayPool<byte>.Shared.Rent(81_920);
         long totalBytes = 0;
 
-        while (true)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var remainingAllowedBytes = maximumSizeBytes - totalBytes;
-            var readLength = remainingAllowedBytes >= buffer.Length
-                ? buffer.Length
-                : checked((int)remainingAllowedBytes + 1);
-
-            var bytesRead = await content.ReadAsync(
-                buffer.AsMemory(0, readLength),
-                cancellationToken);
-
-            if (bytesRead == 0)
+            while (true)
             {
-                break;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                var remainingAllowedBytes = maximumSizeBytes - totalBytes;
+                // Read at most one byte past the limit. That single byte is
+                // sufficient to prove oversize input without unbounded work.
+                var readLength = remainingAllowedBytes >= buffer.Length
+                    ? buffer.Length
+                    : checked((int)remainingAllowedBytes + 1);
 
-            var signatureBytesNeeded = SignatureLength -
-                (int)Math.Min(totalBytes, SignatureLength);
-            if (signatureBytesNeeded > 0)
-            {
-                buffer.AsSpan(0, Math.Min(bytesRead, signatureBytesNeeded))
-                    .CopyTo(signature.AsSpan((int)totalBytes));
-            }
-
-            if (replayBuffer is not null)
-            {
-                await replayBuffer.WriteAsync(
-                    buffer.AsMemory(0, bytesRead),
+                var bytesRead = await content.ReadAsync(
+                    buffer.AsMemory(0, readLength),
                     cancellationToken);
+
+                if (bytesRead == 0)
+                {
+                    break;
+                }
+
+                var signatureBytesNeeded = SignatureLength -
+                    (int)Math.Min(totalBytes, SignatureLength);
+                if (signatureBytesNeeded > 0)
+                {
+                    buffer.AsSpan(0, Math.Min(bytesRead, signatureBytesNeeded))
+                        .CopyTo(signature.AsSpan((int)totalBytes));
+                }
+
+                if (replayBuffer is not null)
+                {
+                    await replayBuffer.WriteAsync(
+                        buffer.AsMemory(0, bytesRead),
+                        cancellationToken);
+                }
+
+                totalBytes += bytesRead;
+                EnsureWithinMaximumSize(totalBytes);
             }
 
-            totalBytes += bytesRead;
-            EnsureWithinMaximumSize(totalBytes);
+            EnsureNotEmpty(totalBytes);
+            return new InspectionResult(signature, totalBytes);
         }
-
-        EnsureNotEmpty(totalBytes);
-
-        return new InspectionResult(signature, totalBytes);
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
     }
 
     private static void EnsureNotEmpty(long inspectedSizeBytes)
