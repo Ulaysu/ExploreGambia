@@ -195,8 +195,7 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
 
         try
         {
-            File.Delete(paths.ContentPath);
-            File.Delete(paths.MetadataPath);
+            DeleteDocumentFiles(paths);
             return Task.CompletedTask;
         }
         catch (Exception exception)
@@ -204,6 +203,14 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
         {
             throw new DocumentStorageException(exception);
         }
+    }
+
+    private static void DeleteDocumentFiles(LocalDocumentPaths paths)
+    {
+        // Remove content first so a partially completed deletion can never be
+        // opened as a valid document merely because metadata remains.
+        File.Delete(paths.ContentPath);
+        File.Delete(paths.MetadataPath);
     }
 
     private LocalDocumentPaths ResolvePaths(string storageKey)
