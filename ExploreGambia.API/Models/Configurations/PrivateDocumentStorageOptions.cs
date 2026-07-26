@@ -19,4 +19,6 @@ public sealed class PrivateDocumentStorageOptions
     public string StoragePrefix { get; set; } = string.Empty;
 
     public PrivateDocumentStorageProvider Provider { get; set; }
+
+    public string? LocalStorageRoot { get; set; }
 }

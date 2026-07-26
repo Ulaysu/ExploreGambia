@@ -20,6 +20,9 @@ public sealed class PrivateDocumentStorageOptionsValidatorTests
     {
         var options = CreateValidOptions();
         options.Provider = PrivateDocumentStorageProvider.Local;
+        options.LocalStorageRoot = Path.Combine(
+            Path.GetTempPath(),
+            "exploregambia-private-documents");
 
         var result = validator.Validate(name: null, options);
 

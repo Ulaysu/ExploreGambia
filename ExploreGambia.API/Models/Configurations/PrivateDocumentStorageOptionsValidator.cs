@@ -59,6 +59,15 @@ public sealed class PrivateDocumentStorageOptionsValidator
                 $"{nameof(options.Provider)} must select a supported provider.");
         }
 
+        if (options.Provider == PrivateDocumentStorageProvider.Local &&
+            (string.IsNullOrWhiteSpace(options.LocalStorageRoot) ||
+             !Path.IsPathFullyQualified(options.LocalStorageRoot)))
+        {
+            failures.Add(
+                $"{nameof(options.LocalStorageRoot)} must be an explicit, " +
+                "fully-qualified path when the local provider is selected.");
+        }
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);

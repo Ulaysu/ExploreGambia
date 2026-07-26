@@ -1,6 +1,8 @@
 using ExploreGambia.API.Exceptions;
+using ExploreGambia.API.Models.Configurations;
 using ExploreGambia.API.Models.PrivateDocuments;
 using ExploreGambia.API.Services.PrivateDocuments.Validation;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 
 namespace ExploreGambia.API.Services.PrivateDocuments;
@@ -18,11 +20,13 @@ public sealed class LocalPrivateDocumentStorage : IPrivateDocumentStorage
     public LocalPrivateDocumentStorage(
         IPrivateDocumentValidator validator,
         IPrivateDocumentStorageKeyGenerator keyGenerator,
-        string rootPath)
+        IOptions<PrivateDocumentStorageOptions> options)
     {
         ArgumentNullException.ThrowIfNull(validator);
         ArgumentNullException.ThrowIfNull(keyGenerator);
+        ArgumentNullException.ThrowIfNull(options);
 
+        var rootPath = options.Value.LocalStorageRoot;
         if (string.IsNullOrWhiteSpace(rootPath) ||
             !Path.IsPathFullyQualified(rootPath))
         {
