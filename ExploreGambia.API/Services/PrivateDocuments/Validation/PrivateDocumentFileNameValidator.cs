@@ -28,5 +28,12 @@ public sealed class PrivateDocumentFileNameValidator
             throw new DocumentValidationException(
                 "The original filename must not contain path traversal sequences.");
         }
+
+        if (Path.IsPathRooted(originalFileName) ||
+            originalFileName.Contains(':'))
+        {
+            throw new DocumentValidationException(
+                "The original filename must not be rooted or drive-qualified.");
+        }
     }
 }
