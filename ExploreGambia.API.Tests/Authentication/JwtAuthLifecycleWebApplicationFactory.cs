@@ -20,6 +20,13 @@ namespace ExploreGambia.API.Tests.Authentication
 {
     internal sealed class JwtAuthLifecycleWebApplicationFactory : WebApplicationFactory<Program>
     {
+        private readonly string privateDocumentStorageRoot = Path.GetFullPath(
+            Path.Combine(
+                Path.GetTempPath(),
+                "exploregambia-private-document-tests",
+                nameof(JwtAuthLifecycleWebApplicationFactory),
+                Guid.NewGuid().ToString("N")));
+
         public const string JwtSecret = "jwt-lifecycle-test-secret-key-with-enough-length";
         public const string JwtIssuer = "ExploreGambia.JwtLifecycle.Tests";
         public const string JwtAudience = "ExploreGambia.JwtLifecycle.Tests.Client";
@@ -149,6 +156,9 @@ namespace ExploreGambia.API.Tests.Authentication
                 {
                     ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=exploregambia_jwt_lifecycle_tests;Username=test;Password=test",
                     ["DataSeeding:Enabled"] = "false",
+                    ["PrivateDocumentStorage:Provider"] = "Local",
+                    ["PrivateDocumentStorage:LocalStorageRoot"] =
+                        privateDocumentStorageRoot,
                     ["Jwt:Issuer"] = JwtIssuer,
                     ["Jwt:Audience"] = JwtAudience,
                     ["ForwardedHeaders:KnownProxies:0"] = "127.0.0.1",

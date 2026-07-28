@@ -9,6 +9,13 @@ namespace ExploreGambia.API.Tests.RateLimiting
 {
     internal sealed class AuthRateLimitingWebApplicationFactory : WebApplicationFactory<Program>
     {
+        private readonly string privateDocumentStorageRoot = Path.GetFullPath(
+            Path.Combine(
+                Path.GetTempPath(),
+                "exploregambia-private-document-tests",
+                nameof(AuthRateLimitingWebApplicationFactory),
+                Guid.NewGuid().ToString("N")));
+
         public AuthRateLimitingWebApplicationFactory()
         {
             // Program.cs requires these secrets during startup. Test values are
@@ -32,6 +39,9 @@ namespace ExploreGambia.API.Tests.RateLimiting
                     ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=exploregambia_tests;Username=test;Password=test",
                     // The tests assert middleware behavior, not database seeding.
                     ["DataSeeding:Enabled"] = "false",
+                    ["PrivateDocumentStorage:Provider"] = "Local",
+                    ["PrivateDocumentStorage:LocalStorageRoot"] =
+                        privateDocumentStorageRoot,
                     // TestServer sends requests from loopback, so loopback must
                     // be trusted before X-Forwarded-For is applied.
                     ["ForwardedHeaders:KnownProxies:0"] = "127.0.0.1",
