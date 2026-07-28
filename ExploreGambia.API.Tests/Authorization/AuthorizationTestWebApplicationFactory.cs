@@ -15,6 +15,12 @@ namespace ExploreGambia.API.Tests.Authorization
         public const string JwtAudience = "ExploreGambia.Authorization.Tests.Client";
 
         private readonly Action<IServiceCollection>? configureServices;
+        private readonly string privateDocumentStorageRoot = Path.GetFullPath(
+            Path.Combine(
+                Path.GetTempPath(),
+                "exploregambia-private-document-tests",
+                nameof(AuthorizationTestWebApplicationFactory),
+                Guid.NewGuid().ToString("N")));
 
         public AuthorizationTestWebApplicationFactory(Action<IServiceCollection>? configureServices = null)
         {
@@ -49,6 +55,9 @@ namespace ExploreGambia.API.Tests.Authorization
                 {
                     ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=exploregambia_authorization_tests;Username=test;Password=test",
                     ["DataSeeding:Enabled"] = "false",
+                    ["PrivateDocumentStorage:Provider"] = "Local",
+                    ["PrivateDocumentStorage:LocalStorageRoot"] =
+                        privateDocumentStorageRoot,
                     ["Jwt:Issuer"] = JwtIssuer,
                     ["Jwt:Audience"] = JwtAudience,
                     ["ForwardedHeaders:KnownProxies:0"] = "127.0.0.1",
