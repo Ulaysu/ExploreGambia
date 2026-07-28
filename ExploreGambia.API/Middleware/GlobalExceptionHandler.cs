@@ -25,13 +25,60 @@ namespace ExploreGambia.API.Middleware
             {
                 var errorId = Guid.NewGuid();
 
-                logger.LogError(ex, "Unhandled exception occurred. ErrorId: {ErrorId}", errorId);
+                if (ex is DocumentValidationException
+                    or DocumentNotFoundException)
+                {
+                    logger.LogWarning(
+                        "Private document request rejected. ErrorId: {ErrorId}. ExceptionType: {ExceptionType}",
+                        errorId,
+                        ex.GetType().Name);
+                }
+                else if (ex is DocumentStorageException
+                    or DocumentConfigurationException)
+                {
+                    logger.LogError(
+                        "Private document operation failed. ErrorId: {ErrorId}. ExceptionType: {ExceptionType}. InnerExceptionType: {InnerExceptionType}",
+                        errorId,
+                        ex.GetType().Name,
+                        ex.InnerException?.GetType().Name);
+                }
+                else
+                {
+                    logger.LogError(
+                        ex,
+                        "Unhandled exception occurred. ErrorId: {ErrorId}",
+                        errorId);
+                }
 
                 var statusCode = HttpStatusCode.InternalServerError;
                 var errorCode = "internal_server_error";
                 var errorMessage = "Something went wrong. We are looking into resolving this.";
 
-                if (ex is BookingNotFoundException
+                if (ex is DocumentValidationException)
+                {
+                    statusCode = HttpStatusCode.BadRequest;
+                    errorCode = "document_validation_failed";
+                    errorMessage = DocumentValidationException.SafeMessage;
+                }
+                else if (ex is DocumentNotFoundException)
+                {
+                    statusCode = HttpStatusCode.NotFound;
+                    errorCode = "document_not_found";
+                    errorMessage = DocumentNotFoundException.SafeMessage;
+                }
+                else if (ex is DocumentStorageException)
+                {
+                    statusCode = HttpStatusCode.ServiceUnavailable;
+                    errorCode = "document_storage_unavailable";
+                    errorMessage = DocumentStorageException.SafeMessage;
+                }
+                else if (ex is DocumentConfigurationException)
+                {
+                    statusCode = HttpStatusCode.InternalServerError;
+                    errorCode = "document_storage_configuration_error";
+                    errorMessage = "Private document storage is unavailable.";
+                }
+                else if (ex is BookingNotFoundException
                     || ex is TourNotFoundException
                     || ex is TourGuideNotFoundException
                     || ex is PaymentNotFoundException

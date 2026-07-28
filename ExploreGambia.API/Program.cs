@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Npgsql;
 using Serilog;
@@ -29,6 +30,9 @@ using Stripe;
 using ExploreGambia.API.Models.Configurations;
 using ExploreGambia.API.OpenApi;
 using ExploreGambia.API.Services.Reviews;
+using ExploreGambia.API.Services.PrivateDocuments;
+using ExploreGambia.API.Services.PrivateDocuments.Cloudinary;
+using ExploreGambia.API.Services.PrivateDocuments.Validation;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -93,6 +97,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.Configure<RateLimitingOptions>(
     builder.Configuration.GetSection(RateLimitingOptions.SectionName));
+
+builder.Services.AddPrivateDocumentStorage(
+    builder.Configuration,
+    builder.Environment);
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
