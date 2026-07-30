@@ -1,8 +1,11 @@
 using ExploreGambia.API.Data;
+using ExploreGambia.API.Exceptions.Verification;
 using ExploreGambia.API.Models.Domain;
 using ExploreGambia.API.Models.DTOs;
 using ExploreGambia.API.Models.Verification;
 using ExploreGambia.API.Services.PrivateDocuments;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ExploreGambia.API.Services.Verification;
 
@@ -48,6 +51,19 @@ public sealed class GuideVerificationSubmissionService(
                 timeProvider.GetUtcNow().UtcDateTime);
 
             await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await DeleteNewEvidenceAsync(evidence);
+            throw new VerificationSubmissionConflictException(
+                VerificationSubmissionConflictReason.ConcurrentSubmission);
+        }
+        catch (DbUpdateException exception)
+            when (IsUniqueConstraintViolation(exception))
+        {
+            await DeleteNewEvidenceAsync(evidence);
+            throw new VerificationSubmissionConflictException(
+                VerificationSubmissionConflictReason.ConcurrentSubmission);
         }
         catch
         {
@@ -128,5 +144,23 @@ public sealed class GuideVerificationSubmissionService(
                     cleanupException.GetType().Name);
             }
         }
+    }
+
+    private static bool IsUniqueConstraintViolation(
+        DbUpdateException exception)
+    {
+        for (Exception? current = exception;
+             current is not null;
+             current = current.InnerException)
+        {
+            if (current is PostgresException postgresException &&
+                postgresException.SqlState ==
+                    PostgresErrorCodes.UniqueViolation)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
