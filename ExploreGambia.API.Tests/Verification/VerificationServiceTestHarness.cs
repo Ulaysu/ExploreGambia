@@ -6,6 +6,7 @@ using ExploreGambia.API.Services.Verification;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -34,14 +35,21 @@ internal sealed class VerificationServiceTestHarness : IAsyncDisposable
     public Mock<IPrivateDocumentStorage> Storage { get; } = new();
 
     public static async Task<VerificationServiceTestHarness> CreateAsync(
-        ProviderVerification? verification = null)
+        ProviderVerification? verification = null,
+        SaveChangesInterceptor? saveChangesInterceptor = null)
     {
         var connection = new SqliteConnection(
             "Data Source=:memory:;Foreign Keys=False");
         await connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<ExploreGambiaDbContext>()
-            .UseSqlite(connection)
-            .Options;
+        var optionsBuilder =
+            new DbContextOptionsBuilder<ExploreGambiaDbContext>()
+                .UseSqlite(connection);
+        if (saveChangesInterceptor is not null)
+        {
+            optionsBuilder.AddInterceptors(saveChangesInterceptor);
+        }
+
+        var options = optionsBuilder.Options;
         var dbContext = new ExploreGambiaDbContext(options);
         await dbContext.Database.EnsureCreatedAsync();
 
