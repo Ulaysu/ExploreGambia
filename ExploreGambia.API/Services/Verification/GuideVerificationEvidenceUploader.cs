@@ -35,6 +35,17 @@ public sealed class GuideVerificationEvidenceUploader(
         IFormFile? documentBack,
         CancellationToken cancellationToken = default)
     {
+        if (!IdentityDocumentPolicy.RequiresBackEvidence(documentType) &&
+            documentBack is not null)
+        {
+            throw new VerificationSubmissionValidationException(
+                new Dictionary<string, string[]>
+                {
+                    [nameof(SubmitGuideVerificationRequestDto.DocumentBack)] =
+                        ["Back evidence is not accepted for this document type."]
+                });
+        }
+
         if (documentBack is null)
         {
             if (!IdentityDocumentPolicy.RequiresBackEvidence(documentType))
