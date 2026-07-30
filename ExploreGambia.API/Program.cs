@@ -119,6 +119,9 @@ builder.Services.AddScoped<
 builder.Services.AddSingleton<
     IGuideVerificationRecordFactory,
     GuideVerificationRecordFactory>();
+builder.Services.AddSingleton<
+    IGuideVerificationSubmissionResponseMapper,
+    GuideVerificationSubmissionResponseMapper>();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
