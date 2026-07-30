@@ -113,6 +113,9 @@ builder.Services.AddScoped<
 builder.Services.AddSingleton<
     IGuideVerificationEligibilityPolicy,
     GuideVerificationEligibilityPolicy>();
+builder.Services.AddScoped<
+    IGuideVerificationEvidenceUploader,
+    GuideVerificationEvidenceUploader>();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
