@@ -224,6 +224,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 
     options.OperationFilter<AuthorizeOperationFilter>();
+    options.OperationFilter<GuideVerificationOperationFilter>();
 });
 
 builder.Services.AddAutoMapper(cfg =>
