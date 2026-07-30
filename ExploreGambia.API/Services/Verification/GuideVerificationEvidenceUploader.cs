@@ -1,4 +1,5 @@
 using ExploreGambia.API.Exceptions.Verification;
+using ExploreGambia.API.Models.Domain;
 using ExploreGambia.API.Models.DTOs;
 using ExploreGambia.API.Models.PrivateDocuments;
 using ExploreGambia.API.Services.PrivateDocuments;
@@ -24,6 +25,37 @@ public sealed class GuideVerificationEvidenceUploader(
             content,
             documentFront.FileName,
             documentFront.ContentType,
+            cancellationToken);
+    }
+
+    public async Task<StoredDocumentResult?> UploadBackAsync(
+        IdentityDocumentType documentType,
+        IFormFile? documentBack,
+        CancellationToken cancellationToken = default)
+    {
+        if (documentBack is null)
+        {
+            if (!IdentityDocumentPolicy.RequiresBackEvidence(documentType))
+            {
+                return null;
+            }
+
+            EnsureFileHasContent(
+                documentBack,
+                nameof(SubmitGuideVerificationRequestDto.DocumentBack),
+                "Back evidence is required for this document type.");
+        }
+
+        EnsureFileHasContent(
+            documentBack,
+            nameof(SubmitGuideVerificationRequestDto.DocumentBack),
+            "Back evidence must not be empty.");
+
+        await using var content = documentBack!.OpenReadStream();
+        return await privateDocumentStorage.UploadAsync(
+            content,
+            documentBack.FileName,
+            documentBack.ContentType,
             cancellationToken);
     }
 
