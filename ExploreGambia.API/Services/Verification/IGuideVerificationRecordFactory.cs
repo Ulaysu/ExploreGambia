@@ -11,4 +11,11 @@ public interface IGuideVerificationRecordFactory
         string frontStorageKey,
         string? backStorageKey,
         DateTime submittedAtUtc);
+
+    void UpdateNotStarted(
+        ProviderVerification verification,
+        ValidatedGuideVerificationMetadata metadata,
+        string frontStorageKey,
+        string? backStorageKey,
+        DateTime submittedAtUtc);
 }
