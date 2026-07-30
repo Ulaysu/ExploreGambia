@@ -40,6 +40,14 @@ public sealed class GuideVerificationSubmissionValidator
             request.DocumentNumberLastFour,
             errors);
 
+        if (request.DocumentExpiryDate <= GetCurrentUtcDate())
+        {
+            AddError(
+                errors,
+                nameof(request.DocumentExpiryDate),
+                "Document expiry date must be later than the current UTC date.");
+        }
+
         if (errors.Count > 0)
         {
             throw new VerificationSubmissionValidationException(
