@@ -33,6 +33,7 @@ using ExploreGambia.API.Services.Reviews;
 using ExploreGambia.API.Services.PrivateDocuments;
 using ExploreGambia.API.Services.PrivateDocuments.Cloudinary;
 using ExploreGambia.API.Services.PrivateDocuments.Validation;
+using ExploreGambia.API.Services.Verification;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -101,6 +102,11 @@ builder.Services.Configure<RateLimitingOptions>(
 builder.Services.AddPrivateDocumentStorage(
     builder.Configuration,
     builder.Environment);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<
+    IGuideVerificationSubmissionValidator,
+    GuideVerificationSubmissionValidator>();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.

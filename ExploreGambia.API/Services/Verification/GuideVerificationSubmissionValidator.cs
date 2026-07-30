@@ -8,6 +8,13 @@ namespace ExploreGambia.API.Services.Verification;
 public sealed class GuideVerificationSubmissionValidator
     : IGuideVerificationSubmissionValidator
 {
+    private readonly TimeProvider timeProvider;
+
+    public GuideVerificationSubmissionValidator(TimeProvider timeProvider)
+    {
+        this.timeProvider = timeProvider;
+    }
+
     public ValidatedGuideVerificationMetadata Validate(
         SubmitGuideVerificationRequestDto request)
     {
@@ -48,6 +55,9 @@ public sealed class GuideVerificationSubmissionValidator
             documentNumberLastFour,
             request.DocumentExpiryDate);
     }
+
+    internal DateOnly GetCurrentUtcDate() =>
+        DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
     private static string? NormalizeIssuingCountry(
         string? value,
