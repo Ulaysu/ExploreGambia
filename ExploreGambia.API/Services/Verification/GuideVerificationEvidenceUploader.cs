@@ -10,6 +10,7 @@ namespace ExploreGambia.API.Services.Verification;
 
 public sealed class GuideVerificationEvidenceUploader(
     IPrivateDocumentStorage privateDocumentStorage,
+    IOrphanedPrivateDocumentStore orphanedDocumentStore,
     ILogger<GuideVerificationEvidenceUploader> logger)
     : IGuideVerificationEvidenceUploader
 {
@@ -103,8 +104,12 @@ public sealed class GuideVerificationEvidenceUploader(
             }
             catch (Exception cleanupException)
             {
+                await orphanedDocumentStore.EnqueueAsync(
+                    front.StorageKey,
+                    cleanupException.GetType().Name,
+                    CancellationToken.None);
                 logger.LogError(
-                    "Verification evidence cleanup failed after back upload failure. ExceptionType: {ExceptionType}",
+                    "Verification evidence cleanup failed after back upload failure and was queued for retry. ExceptionType: {ExceptionType}",
                     cleanupException.GetType().Name);
             }
 

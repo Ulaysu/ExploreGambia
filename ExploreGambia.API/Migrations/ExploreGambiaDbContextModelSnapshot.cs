@@ -132,6 +132,40 @@ namespace ExploreGambia.API.Migrations
                     b.ToTable("Bookings");
                 });
 
+            modelBuilder.Entity("ExploreGambia.API.Models.Domain.OrphanedPrivateDocument", b =>
+                {
+                    b.Property<Guid>("OrphanedPrivateDocumentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CleanupAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastCleanupAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastCleanupErrorType")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("OrphanedPrivateDocumentId");
+
+                    b.HasIndex("LastCleanupAttemptAt");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.ToTable("OrphanedPrivateDocuments");
+                });
+
             modelBuilder.Entity("ExploreGambia.API.Models.Domain.Payment", b =>
                 {
                     b.Property<Guid>("PaymentId")

@@ -18,6 +18,7 @@ public sealed class GuideVerificationSubmissionService(
     IGuideVerificationRecordFactory recordFactory,
     IGuideVerificationSubmissionResponseMapper responseMapper,
     IPrivateDocumentStorage privateDocumentStorage,
+    IOrphanedPrivateDocumentStore orphanedDocumentStore,
     TimeProvider timeProvider,
     ILogger<GuideVerificationSubmissionService> logger)
     : IGuideVerificationSubmissionService
@@ -180,8 +181,12 @@ public sealed class GuideVerificationSubmissionService(
             }
             catch (Exception cleanupException)
             {
+                await orphanedDocumentStore.EnqueueAsync(
+                    storageKey,
+                    cleanupException.GetType().Name,
+                    CancellationToken.None);
                 logger.LogError(
-                    "Verification evidence cleanup failed after persistence failure. ExceptionType: {ExceptionType}",
+                    "Verification evidence cleanup failed after persistence failure and was queued for retry. ExceptionType: {ExceptionType}",
                     cleanupException.GetType().Name);
             }
         }

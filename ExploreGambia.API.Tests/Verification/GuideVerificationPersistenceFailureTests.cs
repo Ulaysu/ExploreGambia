@@ -42,6 +42,12 @@ public sealed class GuideVerificationPersistenceFailureTests
                 "front-key",
                 CancellationToken.None),
             Times.Once);
+        harness.OrphanStore.Verify(
+            value => value.EnqueueAsync(
+                "back-key",
+                nameof(IOException),
+                CancellationToken.None),
+            Times.Once);
     }
 
     private sealed class FailingSaveChangesInterceptor

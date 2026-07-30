@@ -12,6 +12,7 @@ namespace ExploreGambia.API.Tests.Verification;
 public sealed class GuideVerificationEvidenceRequirementTests
 {
     private readonly Mock<IPrivateDocumentStorage> storage = new();
+    private readonly Mock<IOrphanedPrivateDocumentStore> orphanStore = new();
 
     [Fact]
     public async Task UploadAsync_RejectsMissingFrontBeforeStorage()
@@ -125,7 +126,10 @@ public sealed class GuideVerificationEvidenceRequirementTests
     }
 
     private GuideVerificationEvidenceUploader CreateUploader() =>
-        new(storage.Object, NullLogger<GuideVerificationEvidenceUploader>.Instance);
+        new(
+            storage.Object,
+            orphanStore.Object,
+            NullLogger<GuideVerificationEvidenceUploader>.Instance);
 
     private void ArrangeSuccessfulUpload(string key) =>
         storage.Setup(value => value.UploadAsync(

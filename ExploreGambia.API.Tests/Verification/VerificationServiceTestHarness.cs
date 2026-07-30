@@ -33,6 +33,7 @@ internal sealed class VerificationServiceTestHarness : IAsyncDisposable
     public DateTimeOffset Now { get; }
     public Mock<IGuideVerificationEvidenceUploader> Uploader { get; } = new();
     public Mock<IPrivateDocumentStorage> Storage { get; } = new();
+    public Mock<IOrphanedPrivateDocumentStore> OrphanStore { get; } = new();
 
     public static async Task<VerificationServiceTestHarness> CreateAsync(
         ProviderVerification? verification = null,
@@ -88,6 +89,7 @@ internal sealed class VerificationServiceTestHarness : IAsyncDisposable
             new GuideVerificationRecordFactory(),
             new GuideVerificationSubmissionResponseMapper(),
             Storage.Object,
+            OrphanStore.Object,
             clock,
             NullLogger<GuideVerificationSubmissionService>.Instance);
     }

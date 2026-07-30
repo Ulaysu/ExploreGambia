@@ -74,7 +74,8 @@ public sealed class GuideVerificationSubmissionValidator
         var normalized = value?.Trim().ToUpperInvariant();
 
         if (normalized is not { Length: 2 } ||
-            normalized.Any(character => character is < 'A' or > 'Z'))
+            normalized.Any(character => character is < 'A' or > 'Z') ||
+            !Iso3166Alpha2CountryCodes.Contains(normalized))
         {
             AddError(
                 errors,

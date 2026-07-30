@@ -54,6 +54,8 @@ public sealed class GuideVerificationSubmissionValidatorTests
     [InlineData("GMB")]
     [InlineData("G1")]
     [InlineData("éG")]
+    [InlineData("AA")]
+    [InlineData("ZZ")]
     public void Validate_RejectsInvalidCountry(string value)
     {
         var exception = Assert.Throws<VerificationSubmissionValidationException>(

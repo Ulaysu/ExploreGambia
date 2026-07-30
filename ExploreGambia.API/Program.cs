@@ -125,6 +125,9 @@ builder.Services.AddSingleton<
 builder.Services.AddScoped<
     IGuideVerificationSubmissionService,
     GuideVerificationSubmissionService>();
+builder.Services.AddScoped<
+    IOrphanedPrivateDocumentStore,
+    OrphanedPrivateDocumentStore>();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
@@ -358,9 +361,10 @@ if (!builder.Environment.IsDevelopment() &&
 ValidatePostgresConnectionString(dbConnection);
 
 // Add DbContext
-builder.Services.AddDbContext<ExploreGambiaDbContext>(options => 
-options.UseNpgsql(
-    dbConnection, npsql => npsql.MigrationsHistoryTable("__EFMigrationsHistory_App")));
+builder.Services.AddDbContext<ExploreGambiaDbContext>(options =>
+    options.UseNpgsql(
+        dbConnection,
+        npsql => npsql.MigrationsHistoryTable("__EFMigrationsHistory_App")));
  
 builder.Services.AddDbContext<ExploreGambiaAuthDbContext>(options =>
     options.UseNpgsql(

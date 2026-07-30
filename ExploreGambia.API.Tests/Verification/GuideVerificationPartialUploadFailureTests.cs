@@ -27,6 +27,7 @@ public sealed class GuideVerificationPartialUploadFailureTests
             .ThrowsAsync(uploadFailure);
         var uploader = new GuideVerificationEvidenceUploader(
             storage.Object,
+            Mock.Of<IOrphanedPrivateDocumentStore>(),
             NullLogger<GuideVerificationEvidenceUploader>.Instance);
 
         var actual = await Assert.ThrowsAsync<IOException>(
@@ -48,6 +49,7 @@ public sealed class GuideVerificationPartialUploadFailureTests
     public async Task UploadAsync_PreservesUploadFailureWhenCleanupAlsoFails()
     {
         var storage = new Mock<IPrivateDocumentStorage>();
+        var orphanStore = new Mock<IOrphanedPrivateDocumentStore>();
         var uploadFailure = new IOException("primary failure");
         storage.SetupSequence(value => value.UploadAsync(
                 It.IsAny<Stream>(),
@@ -65,6 +67,7 @@ public sealed class GuideVerificationPartialUploadFailureTests
             .ThrowsAsync(new IOException("cleanup failure"));
         var uploader = new GuideVerificationEvidenceUploader(
             storage.Object,
+            orphanStore.Object,
             NullLogger<GuideVerificationEvidenceUploader>.Instance);
 
         var actual = await Assert.ThrowsAsync<IOException>(
@@ -74,6 +77,12 @@ public sealed class GuideVerificationPartialUploadFailureTests
                 File("back.jpg")));
 
         Assert.Same(uploadFailure, actual);
+        orphanStore.Verify(
+            value => value.EnqueueAsync(
+                "front-key",
+                nameof(IOException),
+                CancellationToken.None),
+            Times.Once);
     }
 
     private static IFormFile File(string name)
