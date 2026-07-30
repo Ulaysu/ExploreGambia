@@ -32,14 +32,41 @@ public sealed class GuideVerificationSubmissionService(
         var guide = await authenticatedGuideResolver.ResolveAsync(
             authenticatedUserId,
             cancellationToken);
-        eligibilityPolicy.EnsureCanSubmit(guide.Verification);
+        logger.LogInformation(
+            "Guide verification submission started. GuideId: {GuideId}",
+            guide.TourGuideId);
+
+        try
+        {
+            eligibilityPolicy.EnsureCanSubmit(guide.Verification);
+        }
+        catch (VerificationSubmissionConflictException exception)
+        {
+            logger.LogWarning(
+                "Guide verification submission rejected by eligibility policy. GuideId: {GuideId}. Reason: {Reason}",
+                guide.TourGuideId,
+                exception.Reason);
+            throw;
+        }
 
         var metadata = validator.Validate(request);
-        var evidence = await evidenceUploader.UploadAsync(
-            metadata.DocumentType,
-            request.DocumentFront,
-            request.DocumentBack,
-            cancellationToken);
+        UploadedGuideVerificationEvidence evidence;
+        try
+        {
+            evidence = await evidenceUploader.UploadAsync(
+                metadata.DocumentType,
+                request.DocumentFront,
+                request.DocumentBack,
+                cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                "Guide verification evidence upload failed. GuideId: {GuideId}. ExceptionType: {ExceptionType}",
+                guide.TourGuideId,
+                exception.GetType().Name);
+            throw;
+        }
 
         ProviderVerification verification;
         try
@@ -55,6 +82,9 @@ public sealed class GuideVerificationSubmissionService(
         catch (DbUpdateConcurrencyException)
         {
             await DeleteNewEvidenceAsync(evidence);
+            logger.LogWarning(
+                "Concurrent Guide verification submission rejected. GuideId: {GuideId}",
+                guide.TourGuideId);
             throw new VerificationSubmissionConflictException(
                 VerificationSubmissionConflictReason.ConcurrentSubmission);
         }
@@ -62,15 +92,26 @@ public sealed class GuideVerificationSubmissionService(
             when (IsUniqueConstraintViolation(exception))
         {
             await DeleteNewEvidenceAsync(evidence);
+            logger.LogWarning(
+                "Concurrent Guide verification submission rejected by unique constraint. GuideId: {GuideId}",
+                guide.TourGuideId);
             throw new VerificationSubmissionConflictException(
                 VerificationSubmissionConflictReason.ConcurrentSubmission);
         }
-        catch
+        catch (Exception exception)
         {
             await DeleteNewEvidenceAsync(evidence);
+            logger.LogError(
+                "Guide verification submission persistence failed. GuideId: {GuideId}. ExceptionType: {ExceptionType}",
+                guide.TourGuideId,
+                exception.GetType().Name);
             throw;
         }
 
+        logger.LogInformation(
+            "Guide verification submission completed. GuideId: {GuideId}. VerificationId: {VerificationId}",
+            guide.TourGuideId,
+            verification.ProviderVerificationId);
         return responseMapper.Map(verification);
     }
 
