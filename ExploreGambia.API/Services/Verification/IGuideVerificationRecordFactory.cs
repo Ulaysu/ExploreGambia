@@ -18,4 +18,11 @@ public interface IGuideVerificationRecordFactory
         string frontStorageKey,
         string? backStorageKey,
         DateTime submittedAtUtc);
+
+    void ResetForResubmission(
+        ProviderVerification verification,
+        ValidatedGuideVerificationMetadata metadata,
+        string frontStorageKey,
+        string? backStorageKey,
+        DateTime submittedAtUtc);
 }

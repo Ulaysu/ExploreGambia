@@ -98,6 +98,48 @@ public sealed class GuideVerificationRecordFactory
         verification.UpdatedAt = submittedAtUtc;
     }
 
+    public void ResetForResubmission(
+        ProviderVerification verification,
+        ValidatedGuideVerificationMetadata metadata,
+        string frontStorageKey,
+        string? backStorageKey,
+        DateTime submittedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(verification);
+
+        if (verification.Status is not (
+                VerificationStatus.Rejected or
+                VerificationStatus.ReverificationRequired))
+        {
+            throw new InvalidOperationException(
+                "Only rejected or reverification-required records can be resubmitted.");
+        }
+
+        ValidateSubmissionValues(
+            metadata,
+            frontStorageKey,
+            backStorageKey,
+            submittedAtUtc);
+
+        verification.Status = VerificationStatus.PendingReview;
+        verification.DocumentType = metadata.DocumentType.ToString();
+        verification.IssuingCountry = metadata.IssuingCountry;
+        verification.MaskedDocumentNumber = metadata.MaskedDocumentNumber;
+        verification.DocumentExpiryDate = metadata.DocumentExpiryDate;
+        verification.TemporaryDocumentFrontKey = frontStorageKey;
+        verification.TemporaryDocumentBackKey = backStorageKey;
+        verification.SubmittedAt = submittedAtUtc;
+        verification.ReviewedAt = null;
+        verification.ReviewedByUserId = null;
+        verification.ReviewReason = null;
+        verification.EvidenceDeletionStatus = EvidenceDeletionStatus.Pending;
+        verification.EvidenceDeletionAttempts = 0;
+        verification.EvidenceDeletedAt = null;
+        verification.LastEvidenceDeletionAttemptAt = null;
+        verification.LastEvidenceDeletionError = null;
+        verification.UpdatedAt = submittedAtUtc;
+    }
+
     private static void ValidateSubmissionValues(
         ValidatedGuideVerificationMetadata metadata,
         string frontStorageKey,
