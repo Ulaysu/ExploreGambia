@@ -36,7 +36,7 @@ public sealed class GuideVerificationSubmissionValidator
         var issuingCountry = NormalizeIssuingCountry(
             request.IssuingCountry,
             errors);
-        var documentNumberLastFour = NormalizeDocumentNumberLastFour(
+        var maskedDocumentNumber = NormalizeAndMaskDocumentNumberLastFour(
             request.DocumentNumberLastFour,
             errors);
 
@@ -60,7 +60,7 @@ public sealed class GuideVerificationSubmissionValidator
         return new ValidatedGuideVerificationMetadata(
             documentType,
             issuingCountry!,
-            documentNumberLastFour,
+            maskedDocumentNumber,
             request.DocumentExpiryDate);
     }
 
@@ -86,7 +86,7 @@ public sealed class GuideVerificationSubmissionValidator
         return normalized;
     }
 
-    private static string? NormalizeDocumentNumberLastFour(
+    private static string? NormalizeAndMaskDocumentNumberLastFour(
         string? value,
         Dictionary<string, List<string>> errors)
     {
@@ -108,7 +108,7 @@ public sealed class GuideVerificationSubmissionValidator
             return null;
         }
 
-        return normalized;
+        return $"****{normalized}";
     }
 
     private static void AddError(

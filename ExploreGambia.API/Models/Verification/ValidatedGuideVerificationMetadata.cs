@@ -8,5 +8,5 @@ namespace ExploreGambia.API.Models.Verification;
 public sealed record ValidatedGuideVerificationMetadata(
     IdentityDocumentType DocumentType,
     string IssuingCountry,
-    string? DocumentNumberLastFour,
+    string? MaskedDocumentNumber,
     DateOnly DocumentExpiryDate);
