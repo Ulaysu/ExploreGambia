@@ -18,6 +18,7 @@ public sealed class GuideVerificationEligibilityPolicy
             case VerificationStatus.NotStarted:
             case VerificationStatus.Rejected:
             case VerificationStatus.ReverificationRequired:
+                EnsureOldEvidenceCleanupIsResolved(verification);
                 return;
             case VerificationStatus.PendingReview:
                 throw new VerificationSubmissionConflictException(
@@ -28,6 +29,24 @@ public sealed class GuideVerificationEligibilityPolicy
             default:
                 throw new InvalidOperationException(
                     "The stored verification status is invalid.");
+        }
+    }
+
+    private static void EnsureOldEvidenceCleanupIsResolved(
+        ProviderVerification verification)
+    {
+        var hasRetainedEvidence =
+            !string.IsNullOrWhiteSpace(
+                verification.TemporaryDocumentFrontKey) ||
+            !string.IsNullOrWhiteSpace(
+                verification.TemporaryDocumentBackKey);
+
+        if (hasRetainedEvidence &&
+            verification.EvidenceDeletionStatus !=
+                EvidenceDeletionStatus.Completed)
+        {
+            throw new VerificationSubmissionConflictException(
+                VerificationSubmissionConflictReason.EvidenceCleanupPending);
         }
     }
 }
