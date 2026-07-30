@@ -107,6 +107,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<
     IGuideVerificationSubmissionValidator,
     GuideVerificationSubmissionValidator>();
+builder.Services.AddScoped<
+    IAuthenticatedGuideResolver,
+    AuthenticatedGuideResolver>();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
