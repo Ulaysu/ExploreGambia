@@ -2,13 +2,15 @@ using ExploreGambia.API.Exceptions.Verification;
 using ExploreGambia.API.Models.Domain;
 using ExploreGambia.API.Models.DTOs;
 using ExploreGambia.API.Models.PrivateDocuments;
+using ExploreGambia.API.Models.Verification;
 using ExploreGambia.API.Services.PrivateDocuments;
 using Microsoft.AspNetCore.Http;
 
 namespace ExploreGambia.API.Services.Verification;
 
 public sealed class GuideVerificationEvidenceUploader(
-    IPrivateDocumentStorage privateDocumentStorage)
+    IPrivateDocumentStorage privateDocumentStorage,
+    ILogger<GuideVerificationEvidenceUploader> logger)
     : IGuideVerificationEvidenceUploader
 {
     public async Task<StoredDocumentResult> UploadFrontAsync(
@@ -57,6 +59,46 @@ public sealed class GuideVerificationEvidenceUploader(
             documentBack.FileName,
             documentBack.ContentType,
             cancellationToken);
+    }
+
+    public async Task<UploadedGuideVerificationEvidence> UploadAsync(
+        IdentityDocumentType documentType,
+        IFormFile? documentFront,
+        IFormFile? documentBack,
+        CancellationToken cancellationToken = default)
+    {
+        var front = await UploadFrontAsync(
+            documentFront,
+            cancellationToken);
+
+        try
+        {
+            var back = await UploadBackAsync(
+                documentType,
+                documentBack,
+                cancellationToken);
+
+            return new UploadedGuideVerificationEvidence(
+                front.StorageKey,
+                back?.StorageKey);
+        }
+        catch
+        {
+            try
+            {
+                await privateDocumentStorage.DeleteAsync(
+                    front.StorageKey,
+                    CancellationToken.None);
+            }
+            catch (Exception cleanupException)
+            {
+                logger.LogError(
+                    "Verification evidence cleanup failed after back upload failure. ExceptionType: {ExceptionType}",
+                    cleanupException.GetType().Name);
+            }
+
+            throw;
+        }
     }
 
     private static void EnsureFileHasContent(
