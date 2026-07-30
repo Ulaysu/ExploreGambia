@@ -33,6 +33,7 @@ using ExploreGambia.API.Services.Reviews;
 using ExploreGambia.API.Services.PrivateDocuments;
 using ExploreGambia.API.Services.PrivateDocuments.Cloudinary;
 using ExploreGambia.API.Services.PrivateDocuments.Validation;
+using ExploreGambia.API.Services.Verification;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -101,6 +102,32 @@ builder.Services.Configure<RateLimitingOptions>(
 builder.Services.AddPrivateDocumentStorage(
     builder.Configuration,
     builder.Environment);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<
+    IGuideVerificationSubmissionValidator,
+    GuideVerificationSubmissionValidator>();
+builder.Services.AddScoped<
+    IAuthenticatedGuideResolver,
+    AuthenticatedGuideResolver>();
+builder.Services.AddSingleton<
+    IGuideVerificationEligibilityPolicy,
+    GuideVerificationEligibilityPolicy>();
+builder.Services.AddScoped<
+    IGuideVerificationEvidenceUploader,
+    GuideVerificationEvidenceUploader>();
+builder.Services.AddSingleton<
+    IGuideVerificationRecordFactory,
+    GuideVerificationRecordFactory>();
+builder.Services.AddSingleton<
+    IGuideVerificationSubmissionResponseMapper,
+    GuideVerificationSubmissionResponseMapper>();
+builder.Services.AddScoped<
+    IGuideVerificationSubmissionService,
+    GuideVerificationSubmissionService>();
+builder.Services.AddScoped<
+    IOrphanedPrivateDocumentStore,
+    OrphanedPrivateDocumentStore>();
 
 // Build concrete limiter rules once at startup. Missing or invalid values fall
 // back to conservative defaults instead of disabling auth endpoint protection.
@@ -200,6 +227,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 
     options.OperationFilter<AuthorizeOperationFilter>();
+    options.OperationFilter<GuideVerificationOperationFilter>();
 });
 
 builder.Services.AddAutoMapper(cfg =>
@@ -333,9 +361,10 @@ if (!builder.Environment.IsDevelopment() &&
 ValidatePostgresConnectionString(dbConnection);
 
 // Add DbContext
-builder.Services.AddDbContext<ExploreGambiaDbContext>(options => 
-options.UseNpgsql(
-    dbConnection, npsql => npsql.MigrationsHistoryTable("__EFMigrationsHistory_App")));
+builder.Services.AddDbContext<ExploreGambiaDbContext>(options =>
+    options.UseNpgsql(
+        dbConnection,
+        npsql => npsql.MigrationsHistoryTable("__EFMigrationsHistory_App")));
  
 builder.Services.AddDbContext<ExploreGambiaAuthDbContext>(options =>
     options.UseNpgsql(

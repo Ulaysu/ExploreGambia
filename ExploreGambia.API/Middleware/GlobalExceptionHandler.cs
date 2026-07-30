@@ -1,5 +1,6 @@
 using System.Net;
 using ExploreGambia.API.Exceptions;
+using ExploreGambia.API.Exceptions.Verification;
 
 namespace ExploreGambia.API.Middleware
 {
@@ -25,7 +26,16 @@ namespace ExploreGambia.API.Middleware
             {
                 var errorId = Guid.NewGuid();
 
-                if (ex is DocumentValidationException
+                if (ex is VerificationSubmissionValidationException
+                    or VerificationSubmissionConflictException
+                    or GuideProfileNotFoundException)
+                {
+                    logger.LogWarning(
+                        "Guide verification request rejected. ErrorId: {ErrorId}. ExceptionType: {ExceptionType}",
+                        errorId,
+                        ex.GetType().Name);
+                }
+                else if (ex is DocumentValidationException
                     or DocumentNotFoundException)
                 {
                     logger.LogWarning(
@@ -53,8 +63,30 @@ namespace ExploreGambia.API.Middleware
                 var statusCode = HttpStatusCode.InternalServerError;
                 var errorCode = "internal_server_error";
                 var errorMessage = "Something went wrong. We are looking into resolving this.";
+                object errorDetails = Array.Empty<string>();
 
-                if (ex is DocumentValidationException)
+                if (ex is VerificationSubmissionValidationException
+                    verificationValidationException)
+                {
+                    statusCode = HttpStatusCode.BadRequest;
+                    errorCode = "verification_submission_invalid";
+                    errorMessage = verificationValidationException.Message;
+                    errorDetails = verificationValidationException.Errors;
+                }
+                else if (ex is GuideProfileNotFoundException)
+                {
+                    statusCode = HttpStatusCode.NotFound;
+                    errorCode = "guide_profile_not_found";
+                    errorMessage = GuideProfileNotFoundException.SafeMessage;
+                }
+                else if (ex is VerificationSubmissionConflictException
+                    verificationConflictException)
+                {
+                    statusCode = HttpStatusCode.Conflict;
+                    errorCode = "verification_submission_conflict";
+                    errorMessage = verificationConflictException.Message;
+                }
+                else if (ex is DocumentValidationException)
                 {
                     statusCode = HttpStatusCode.BadRequest;
                     errorCode = "document_validation_failed";
@@ -116,7 +148,7 @@ namespace ExploreGambia.API.Middleware
                     ErrorId = errorId,
                     Code = errorCode,
                     Message = errorMessage,
-                    Details = Array.Empty<string>()
+                    Details = errorDetails
                 };
 
                 await httpContext.Response.WriteAsJsonAsync(error);

@@ -17,6 +17,7 @@ namespace ExploreGambia.API.Data
         public DbSet<Payment> Payments { get; set; } // Added Payments table
         public DbSet<Review> Reviews { get; set; }
         public DbSet<ProviderVerification> ProviderVerifications { get; set; }
+        public DbSet<OrphanedPrivateDocument> OrphanedPrivateDocuments { get; set; }
         
 
 
@@ -160,6 +161,18 @@ namespace ExploreGambia.API.Data
                     verification.EvidenceDeletionStatus,
                     verification.LastEvidenceDeletionAttemptAt
                 });
+            });
+
+            modelBuilder.Entity<OrphanedPrivateDocument>(entity =>
+            {
+                entity.HasKey(value => value.OrphanedPrivateDocumentId);
+                entity.Property(value => value.StorageKey)
+                    .HasMaxLength(500)
+                    .IsRequired();
+                entity.Property(value => value.LastCleanupErrorType)
+                    .HasMaxLength(200);
+                entity.HasIndex(value => value.StorageKey).IsUnique();
+                entity.HasIndex(value => value.LastCleanupAttemptAt);
             });
 
             // Tour <-> TourGuide (One-to-Many)
